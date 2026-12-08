@@ -262,20 +262,33 @@ env.execute("ch01-hello-flink");                            // only now does any
 </div>
 <figure class="stage" id="a2"></figure>
 <div class="prose">
-<script type="text/x-java" class="snippet">env.fromSource(Common.kafkaSource("words", "ch02"), WatermarkStrategy.noWatermarks(), "words")
-   .flatMap((String line, Collector<String> out) -> {
-       for (String w : line.toLowerCase().split("\\W+")) out.collect(w);
-   }).returns(Types.STRING)                        // lambdas erase generics: tell Flink the type
-   .filter(w -> w.length() > 2)
-   .map(w -> Tuple2.of(w, 1)).returns(Types.TUPLE(Types.STRING, Types.INT))
-   .keyBy(t -> t.f0)
-   .sum(1)
-   .print();</script>
+<script type="text/x-java" class="snippet">// main(): only wiring. source -> logic -> sink
+DataStream<String> lines = env
+        .fromSource(Common.kafkaSource("words", "ch02"), WatermarkStrategy.noWatermarks(), "words")
+        .setParallelism(1).uid("words-source");
+wordCounts(lines).print().name("print");
+env.execute("ch02-transformations");
+
+// The business logic, separate from source and sink
+public static DataStream<Tuple2<String, Integer>> wordCounts(DataStream<String> lines) {
+    return lines
+            .flatMap(new SplitWords()).name("split-words").uid("split-words")      // 1 line -> 0..n words
+            .filter(new MinLength(3)).name("min-length").uid("min-length")        // keep or drop
+            .map(new ToWordCount()).name("to-pair").uid("to-pair")                // word -> (word, 1)
+            .keyBy(pair -> pair.f0)
+            .sum(1).name("count").uid("count");
+}
+
+// Each step is its own class (package learn.flink.ch02). Typed classes need no returns(...) hint.
+public class ToWordCount implements MapFunction<String, Tuple2<String, Integer>> {
+    public Tuple2<String, Integer> map(String word) { return Tuple2.of(word, 1); }
+}</script>
+<p>Why this layout? <code>main()</code> only wires things together, so the same <code>wordCounts()</code> can be fed by Kafka, by a file, or by <code>fromData(...)</code> when you experiment. Named classes are easier to reuse, review and profile than long lambdas, and Flink can read their types without hints. <code>name()</code> labels the operator in the web UI and in metrics. <code>uid()</code> is the id that savepoints use to find each operator's state; if you change a uid, the state from the old savepoint no longer maps to it.</p>
 <div class="note try"><b>Try it</b>
 <pre><code>mvn -q compile exec:exec -Dmain=learn.flink.Ch02Transformations</code></pre>
 <p><b>Live data:</b> start the Faker <code>words</code> template, <code>{"text":"{{sentence}}"}</code>. You'll see Latin-ish counts like <code>(suggero,2)</code>.</p>
 <p><b>Exact:</b> send <code>{"text":"the quick brown fox"}</code>, then <code>the lazy dog</code> (plain text works too). Expected: <code>(the,1)</code> … <code>(the,2)</code>. "the" counts up, while short words such as "is" and "a" never show up.</p></div>
-<div class="note pit"><b>Pitfall</b><p>An error like <em>"The return type of function could not be determined automatically"</em> means a lambda lost its generic type. Add <code>.returns(...)</code> or use an anonymous class.</p></div>
+<div class="note pit"><b>Pitfall</b><p>An error like <em>"The return type of function could not be determined automatically"</em> means a lambda lost its generic type. Add <code>.returns(...)</code>, or do as this chapter does and use a class that implements <code>MapFunction&lt;IN, OUT&gt;</code>.</p></div>
 </div>
 <button class="done-btn" data-done="ch2" aria-pressed="false">Mark chapter done</button>
 </section>
