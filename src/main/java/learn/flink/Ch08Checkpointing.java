@@ -41,7 +41,7 @@ public class Ch08Checkpointing {
         env.enableCheckpointing(5_000); // exactly-once mode is the default
 
         Common.orders(env, "ch08")
-              .keyBy(o -> o.customer)
+              .keyBy(o -> o.getCustomer())
               .process(new TotalWithCrash())
               .sinkTo(Common.kafkaSink("totals", DeliveryGuarantee.EXACTLY_ONCE)) // transactional producer
               .name("totals-to-kafka");
@@ -61,13 +61,13 @@ public class Ch08Checkpointing {
 
         @Override
         public void processElement(Order o, Context ctx, Collector<String> out) throws Exception {
-            if ("crash".equals(o.customer) && !crashed) {
+            if ("crash".equals(o.getCustomer()) && !crashed) {
                 crashed = true;
                 throw new RuntimeException("Boom! Simulated failure. Watch the job restart from the last checkpoint.");
             }
-            double t = (total.value() == null ? 0 : total.value()) + o.amount;
+            double t = (total.value() == null ? 0 : total.value()) + o.getAmount();
             total.update(t);
-            String line = o.customer + " total=" + t;
+            String line = o.getCustomer() + " total=" + t;
             System.out.println(line);
             out.collect(line);
         }

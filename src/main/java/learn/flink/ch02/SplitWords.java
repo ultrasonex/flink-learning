@@ -1,6 +1,7 @@
 package learn.flink.ch02;
 
 import learn.flink.Common;
+import lombok.Data;
 import org.apache.flink.api.common.functions.FlatMapFunction;
 import org.apache.flink.util.Collector;
 
@@ -18,14 +19,15 @@ public class SplitWords implements FlatMapFunction<String, String> {
         }
     }
 
-    private static String textOf(String message) {
+    private String textOf(String message) {
         if (!message.startsWith("{")) return message;
         Sentence s = Common.parse(message, Sentence.class);
-        return s == null || s.text == null ? "" : s.text;
+        return s == null || s.getText() == null ? "" : s.getText();
     }
 
     /** Message shape: {"text": "..."}. */
+    @Data
     public static class Sentence {
-        public String text;
+        private String text;
     }
 }

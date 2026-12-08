@@ -21,7 +21,7 @@ public class Ch11ForStState {
         env.enableCheckpointing(5_000);
 
         Common.orders(env, "ch11")
-              .keyBy(o -> o.customer)
+              .keyBy(o -> o.getCustomer())
               .process(new Ch04KeyedState.RunningTotal())
               .print();
 

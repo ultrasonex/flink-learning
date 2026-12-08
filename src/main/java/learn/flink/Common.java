@@ -2,6 +2,9 @@ package learn.flink;
 
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
 import org.apache.flink.api.common.eventtime.WatermarkStrategy;
 import org.apache.flink.api.common.serialization.SimpleStringSchema;
 import org.apache.flink.configuration.Configuration;
@@ -78,7 +81,7 @@ public final class Common {
 
     public static WatermarkStrategy<Order> orderWatermarks() {
         return WatermarkStrategy.<Order>forBoundedOutOfOrderness(Duration.ofSeconds(5))
-                .withTimestampAssigner((o, recordTs) -> o.ts);
+                .withTimestampAssigner((o, recordTs) -> o.getTs());
     }
 
     public static <T> T parse(String json, Class<T> type) {
@@ -98,30 +101,31 @@ public final class Common {
         }
     }
 
-    /** Flink POJO rules: public class, public no-arg constructor, public fields (or getters/setters). */
+    /**
+     * Flink POJO rules: public class, public no-arg constructor, and fields that are public or have getters/setters.
+     * Lombok's @Data writes the getters/setters, equals and hashCode; @NoArgsConstructor gives Flink and Jackson their constructor.
+     */
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
     public static class Order {
-        public String orderId;
-        public String customer;
-        public double amount;
-        public long ts;
+        private String orderId;
+        private String customer;
+        private double amount;
+        private long ts;
 
-        public Order() {}
-
-        public Order(String orderId, String customer, double amount, long ts) {
-            this.orderId = orderId; this.customer = customer; this.amount = amount; this.ts = ts;
-        }
-
-        @Override public String toString() {
+        @Override public String toString() { // short form, used in the course's expected output
             return "Order{" + orderId + ", " + customer + ", " + amount + ", ts=" + ts + "}";
         }
     }
 
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
     public static class Payment {
-        public String orderId;
-        public String method;
-        public long ts;
-
-        public Payment() {}
+        private String orderId;
+        private String method;
+        private long ts;
 
         @Override public String toString() { return "Payment{" + orderId + ", " + method + ", ts=" + ts + "}"; }
     }

@@ -29,7 +29,7 @@ public class Ch07ProcessFunction {
         StreamExecutionEnvironment env = Common.env();
 
         SingleOutputStreamOperator<String> alerts = Common.orders(env, "ch07")
-                .keyBy(o -> o.customer)
+                .keyBy(o -> o.getCustomer())
                 .process(new InactivityAlert());
 
         alerts.print("main");
@@ -48,13 +48,13 @@ public class Ch07ProcessFunction {
 
         @Override
         public void processElement(Order o, Context ctx, Collector<String> out) throws Exception {
-            if (o.amount >= 1000) ctx.output(BIG, o);
+            if (o.getAmount() >= 1000) ctx.output(BIG, o);
 
             if (timer.value() != null) ctx.timerService().deleteProcessingTimeTimer(timer.value());
             long fireAt = ctx.timerService().currentProcessingTime() + TIMEOUT_MS;
             ctx.timerService().registerProcessingTimeTimer(fireAt);
             timer.update(fireAt);
-            out.collect(ctx.getCurrentKey() + " ordered " + o.amount + ", alert armed for +15s");
+            out.collect(ctx.getCurrentKey() + " ordered " + o.getAmount() + ", alert armed for +15s");
         }
 
         @Override

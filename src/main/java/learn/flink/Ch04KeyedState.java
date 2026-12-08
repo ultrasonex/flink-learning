@@ -29,7 +29,7 @@ public class Ch04KeyedState {
         StreamExecutionEnvironment env = Common.env();
 
         Common.orders(env, "ch04")
-              .keyBy(o -> o.customer)
+              .keyBy(o -> o.getCustomer())
               .process(new RunningTotal())
               .print();
 
@@ -52,10 +52,10 @@ public class Ch04KeyedState {
         @Override
         public void processElement(Order o, Context ctx, Collector<String> out) throws Exception {
             // state.value() is automatically scoped to the current key (ctx.getCurrentKey())
-            double t = (total.value() == null ? 0 : total.value()) + o.amount;
+            double t = (total.value() == null ? 0 : total.value()) + o.getAmount();
             total.update(t);
 
-            lastAmounts.add(o.amount);
+            lastAmounts.add(o.getAmount());
             java.util.List<Double> keep = new java.util.ArrayList<>();
             lastAmounts.get().forEach(keep::add);
             if (keep.size() > 3) keep = keep.subList(keep.size() - 3, keep.size());

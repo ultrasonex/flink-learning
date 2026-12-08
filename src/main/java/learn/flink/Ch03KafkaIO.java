@@ -1,5 +1,6 @@
 package learn.flink;
 
+import learn.flink.ch03.EnrichOrder;
 import org.apache.flink.connector.base.DeliveryGuarantee;
 import org.apache.flink.streaming.api.environment.StreamExecutionEnvironment;
 
@@ -15,16 +16,15 @@ import org.apache.flink.streaming.api.environment.StreamExecutionEnvironment;
  * or committedOffsets(...) to continue where this group id stopped.
  */
 public class Ch03KafkaIO {
+    static final double BIG_ORDER_AMOUNT = 100;
+
     public static void main(String[] args) throws Exception {
         StreamExecutionEnvironment env = Common.env();
         env.enableCheckpointing(10_000); // Kafka offsets are committed back to Kafka on each checkpoint
 
         Common.orders(env, "ch03")
-              .map(o -> "{\"orderId\":\"" + o.orderId + "\",\"customer\":\"" + o.customer + "\",\"amount\":" + o.amount
-                        + ",\"tier\":\"" + (o.amount >= 100 ? "big" : "small") + "\"}")
-              .name("enrich")
-              .sinkTo(Common.kafkaSink("orders-enriched", DeliveryGuarantee.AT_LEAST_ONCE))
-              .name("to-kafka");
+              .map(new EnrichOrder(BIG_ORDER_AMOUNT)).name("enrich").uid("enrich")
+              .sinkTo(Common.kafkaSink("orders-enriched", DeliveryGuarantee.AT_LEAST_ONCE)).name("to-kafka").uid("to-kafka");
 
         env.execute("ch03-kafka-io");
     }

@@ -34,7 +34,7 @@ public class Ch06Windows {
         String type = args.length > 0 ? args[0] : "tumbling";
         StreamExecutionEnvironment env = Common.env();
 
-        var keyed = Common.ordersWithEventTime(env, "ch06").keyBy(o -> o.customer);
+        var keyed = Common.ordersWithEventTime(env, "ch06").keyBy(o -> o.getCustomer());
         var windowed = switch (type) {
             case "sliding" -> keyed.window(SlidingEventTimeWindows.of(Duration.ofSeconds(10), Duration.ofSeconds(5)));
             case "session" -> keyed.window(EventTimeSessionWindows.withGap(Duration.ofSeconds(5)));
@@ -57,7 +57,7 @@ public class Ch06Windows {
     /** Accumulator = {sum, count}. */
     static class SumCount implements AggregateFunction<Order, double[], double[]> {
         public double[] createAccumulator() { return new double[2]; }
-        public double[] add(Order o, double[] acc) { acc[0] += o.amount; acc[1]++; return acc; }
+        public double[] add(Order o, double[] acc) { acc[0] += o.getAmount(); acc[1]++; return acc; }
         public double[] getResult(double[] acc) { return acc; }
         public double[] merge(double[] a, double[] b) { return new double[]{a[0] + b[0], a[1] + b[1]}; } // needed by session windows
     }

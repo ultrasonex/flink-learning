@@ -43,6 +43,7 @@ experiments, use the hand-written messages in each class's header, and restart t
 Open the folder, set the Project SDK to a JDK 17+, then click ▶ next to any chapter's `main()`.
 The `ide` Maven profile turns on automatically in IntelliJ and puts the Flink jars on the classpath.
 If you get `NoClassDefFoundError: org/apache/flink/...`, click **Reload All Maven Projects** in the Maven tool window.
+The data classes use Lombok: keep the Lombok plugin enabled and accept "Enable annotation processing".
 Web UI while running: http://localhost:8082. Build jars for Docker from a terminal (`mvn package`) to keep them slim.
 
 ## Run a chapter

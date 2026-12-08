@@ -203,6 +203,9 @@ done</code></pre>
 <pre><code>{"orderId":"o1","customer":"alice","amount":42.5,"ts":1000}</code></pre>
 <p>Small values such as 1000 or 12000 keep the arithmetic easy. Don't mix them with Faker traffic in the same run: next to <code>{{ts}}</code> (today), <code>ts: 1000</code> is decades late. Restart the job between the two.</p>
 
+<h3>Lombok</h3>
+<p>The data classes (<code>Order</code>, <code>Payment</code>, …) use Lombok's <code>@Data</code> to generate getters and setters. Flink still treats them as POJOs, the fast serialization path, because they have a public no-arg constructor and a getter/setter for every private field. In IntelliJ, keep the bundled Lombok plugin enabled, and click <b>Enable annotation processing</b> when IntelliJ offers it.</p>
+
 <h3>Two ways to run every chapter</h3>
 <table>
 <tr><th></th><th>Local MiniCluster</th><th>Docker session cluster</th></tr>
@@ -313,8 +316,29 @@ public class ToWordCount implements MapFunction<String, Tuple2<String, Integer>>
 
 env.enableCheckpointing(10_000);                       // offsets are snapshotted every 10 s
 Common.orders(env, "ch03")                             // KafkaSource + JSON parsing
-      .map(o -> ... "\"tier\":\"" + (o.amount >= 100 ? "big" : "small") + "\"}")
-      .sinkTo(Common.kafkaSink("orders-enriched", DeliveryGuarantee.AT_LEAST_ONCE));</script>
+      .map(new EnrichOrder(100)).name("enrich").uid("enrich")
+      .sinkTo(Common.kafkaSink("orders-enriched", DeliveryGuarantee.AT_LEAST_ONCE)).name("to-kafka").uid("to-kafka");
+
+// learn/flink/ch03/EnrichOrder.java
+public class EnrichOrder implements MapFunction<Order, String> {
+    private final double bigOrderAmount;
+    public EnrichOrder(double bigOrderAmount) { this.bigOrderAmount = bigOrderAmount; }
+
+    @Override
+    public String map(Order o) {   // Jackson builds the JSON, so quotes in names stay valid
+        return Common.toJson(new EnrichedOrder(o.getOrderId(), o.getCustomer(), o.getAmount(),
+                o.getAmount() >= bigOrderAmount ? "big" : "small"));
+    }
+}
+
+// The data classes use Lombok: private fields, generated getters/setters and constructors
+@Data @NoArgsConstructor @AllArgsConstructor
+public static class Order {
+    private String orderId;
+    private String customer;
+    private double amount;
+    private long ts;
+}</script>
 <div class="note try"><b>Try it</b>
 <pre><code>mvn -q compile exec:exec -Dmain=learn.flink.Ch03KafkaIO</code></pre>
 <p><b>Live data:</b> start the Faker <code>orders</code> template (Chapter 0).</p>
@@ -331,7 +355,7 @@ Common.orders(env, "ch03")                             // KafkaSource + JSON par
 <section class="ch" id="ch4" data-title="keyBy and keyed state">
 <div class="ch-head"><div class="ch-num">04</div><div><h2>keyBy and keyed state</h2><div class="sub">Partitioning by key, ValueState, ListState, TTL</div></div></div>
 <div class="prose">
-<p><code>keyBy(o -&gt; o.customer)</code> hashes the key and sends every record with that key to the same parallel subtask. This guarantee is what makes per-key state possible.</p>
+<p><code>keyBy(o -&gt; o.getCustomer())</code> hashes the key and sends every record with that key to the same parallel subtask. This guarantee is what makes per-key state possible.</p>
 <p>Inside a keyed function, <code>getState(...)</code> returns a handle that is automatically <b>scoped to the current key</b>. You write <code>total.value()</code>, and Flink gives you alice's total while it processes alice and bob's total while it processes bob. State lives on the subtask, so reads are local and fast. Flink includes it in every checkpoint, so it survives failures.</p>
 <p>Main state types: <code>ValueState&lt;T&gt;</code> (one value), <code>ListState&lt;T&gt;</code>, <code>MapState&lt;K,V&gt;</code>, plus reducing and aggregating variants. Add a <b>TTL</b> so keys you no longer see don't stay in state forever.</p>
 </div>
@@ -349,7 +373,7 @@ Common.orders(env, "ch03")                             // KafkaSource + JSON par
 
     @Override
     public void processElement(Order o, Context ctx, Collector<String> out) throws Exception {
-        double t = (total.value() == null ? 0 : total.value()) + o.amount;  // this key's value only
+        double t = (total.value() == null ? 0 : total.value()) + o.getAmount();  // this key's value only
         total.update(t);
         out.collect(ctx.getCurrentKey() + " total=" + t);
     }
@@ -377,7 +401,7 @@ Common.orders(env, "ch03")                             // KafkaSource + JSON par
 <figure class="stage" id="a5"></figure>
 <div class="prose">
 <script type="text/x-java" class="snippet">WatermarkStrategy.<Order>forBoundedOutOfOrderness(Duration.ofSeconds(5))
-        .withTimestampAssigner((order, kafkaTs) -> order.ts)
+        .withTimestampAssigner((order, kafkaTs) -> order.getTs())
         .withIdleness(Duration.ofSeconds(30));    // optional: don't let a silent partition stall time
 
 // Common.ordersWithEventTime(...) assigns this right after the source, at parallelism 1
@@ -412,7 +436,7 @@ ctx.timerService().currentWatermark();             // read it inside a ProcessFu
 <figure class="stage" id="a6"></figure>
 <div class="prose">
 <script type="text/x-java" class="snippet">Common.ordersWithEventTime(env, "ch06")
-      .keyBy(o -> o.customer)
+      .keyBy(o -> o.getCustomer())
       .window(TumblingEventTimeWindows.of(Duration.ofSeconds(10)))
    // .window(SlidingEventTimeWindows.of(Duration.ofSeconds(10), Duration.ofSeconds(5)))
    // .window(EventTimeSessionWindows.withGap(Duration.ofSeconds(5)))
@@ -448,7 +472,7 @@ mvn -q compile exec:exec -Dmain=learn.flink.Ch06Windows -Dargs=session</code></p
 <figure class="stage" id="a7"></figure>
 <div class="prose">
 <script type="text/x-java" class="snippet">public void processElement(Order o, Context ctx, Collector<String> out) throws Exception {
-    if (o.amount >= 1000) ctx.output(BIG, o);                       // side output
+    if (o.getAmount() >= 1000) ctx.output(BIG, o);                       // side output
 
     if (timer.value() != null) ctx.timerService().deleteProcessingTimeTimer(timer.value());
     long fireAt = ctx.timerService().currentProcessingTime() + 15_000;
@@ -530,13 +554,13 @@ docker compose exec jobmanager flink run -d -s file:///tmp/flink-checkpoints/sp/
 </div>
 <figure class="stage" id="a9"></figure>
 <div class="prose">
-<script type="text/x-java" class="snippet">orders.keyBy(o -> o.orderId)
-      .intervalJoin(payments.keyBy(p -> p.orderId))
-      .between(Duration.ZERO, Duration.ofSeconds(10))       // payment.ts in [order.ts, order.ts + 10 s]
+<script type="text/x-java" class="snippet">orders.keyBy(o -> o.getOrderId())
+      .intervalJoin(payments.keyBy(p -> p.getOrderId()))
+      .between(Duration.ZERO, Duration.ofSeconds(10))       // payment.ts in [order.getTs(), order.getTs() + 10 s]
       .process(new ProcessJoinFunction<Order, Payment, String>() { ... });
 
 BroadcastStream<Double> rules = thresholdStream.broadcast(RULES);
-orders.keyBy(o -> o.customer).connect(rules)
+orders.keyBy(o -> o.getCustomer()).connect(rules)
       .process(new KeyedBroadcastProcessFunction<String, Order, Double, String>() {
           processElement(...)          -> ctx.getBroadcastState(RULES).get("limit")   // read-only here
           processBroadcastElement(...) -> ctx.getBroadcastState(RULES).put("limit", v)

@@ -17,6 +17,7 @@
     <kafka.connector.version>5.1.0-2.3</kafka.connector.version>
     <!-- provided = not bundled in the jar (the Flink image has them). The "ide" profile below switches to compile. -->
     <flink.scope>provided</flink.scope>
+    <lombok.version>1.18.48</lombok.version>
     <main>learn.flink.Ch01HelloFlink</main>
     <args></args>
   </properties>
@@ -36,6 +37,8 @@
     <!-- Bundled into the job jar -->
     <dependency><groupId>org.apache.flink</groupId><artifactId>flink-connector-kafka</artifactId><version>${kafka.connector.version}</version></dependency>
     <dependency><groupId>com.fasterxml.jackson.core</groupId><artifactId>jackson-databind</artifactId><version>2.18.2</version></dependency>
+    <!-- Lombok: generates getters/setters/constructors at compile time; nothing ends up in the jar -->
+    <dependency><groupId>org.projectlombok</groupId><artifactId>lombok</artifactId><version>${lombok.version}</version><scope>provided</scope></dependency>
     <dependency><groupId>org.slf4j</groupId><artifactId>slf4j-api</artifactId><version>2.0.16</version><scope>${flink.scope}</scope></dependency>
     <dependency><groupId>org.slf4j</groupId><artifactId>slf4j-simple</artifactId><version>2.0.16</version><scope>${flink.scope}</scope></dependency>
   </dependencies>
@@ -53,6 +56,17 @@
   <build>
     <finalName>flink-learning</finalName>
     <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-compiler-plugin</artifactId>
+        <version>3.14.0</version>
+        <configuration>
+          <!-- JDK 23+ only runs annotation processors that are declared, so name Lombok here -->
+          <annotationProcessorPaths>
+            <path><groupId>org.projectlombok</groupId><artifactId>lombok</artifactId><version>${lombok.version}</version></path>
+          </annotationProcessorPaths>
+        </configuration>
+      </plugin>
       <plugin>
         <groupId>org.codehaus.mojo</groupId>
         <artifactId>exec-maven-plugin</artifactId>

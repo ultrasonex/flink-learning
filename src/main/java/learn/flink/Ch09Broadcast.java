@@ -31,14 +31,14 @@ public class Ch09Broadcast {
                 .broadcast(RULES);
 
         Common.orders(env, "ch09b")
-              .keyBy(o -> o.customer)
+              .keyBy(o -> o.getCustomer())
               .connect(threshold)
               .process(new KeyedBroadcastProcessFunction<String, Order, Double, String>() {
                   @Override
                   public void processElement(Order o, ReadOnlyContext ctx, Collector<String> out) throws Exception {
                       Double limit = ctx.getBroadcastState(RULES).get("limit");
                       if (limit == null) out.collect("no threshold yet, send a number to topic 'threshold'");
-                      else out.collect((o.amount > limit ? "FLAGGED " : "ok ") + o + " (limit " + limit + ")");
+                      else out.collect((o.getAmount() > limit ? "FLAGGED " : "ok ") + o + " (limit " + limit + ")");
                   }
 
                   @Override
