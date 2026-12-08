@@ -16,7 +16,7 @@ import org.apache.flink.streaming.api.environment.StreamExecutionEnvironment;
  * or committedOffsets(...) to continue where this group id stopped.
  */
 public class Ch03KafkaIO {
-    static final double BIG_ORDER_AMOUNT = 100;
+    static final double BIG_ORDER_AMOUNT = 1000;
 
     public static void main(String[] args) throws Exception {
         StreamExecutionEnvironment env = Common.env();
