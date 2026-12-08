@@ -1,5 +1,7 @@
 # flink-learning
 
+**Course site: https://ultrasonex.github.io/flink-learning/**
+
 Hands-on Apache Flink **2.3.1** course in Java (Corretto 21). Each chapter in
 [`src/main/java/learn/flink`](src/main/java/learn/flink) is a runnable job. The course site is in
 [`docs/index.html`](docs/index.html) and is served by GitHub Pages, with an animation for every concept.
