@@ -2,13 +2,13 @@
 
 **Course site: https://ultrasonex.github.io/flink-learning/**
 
-Hands-on Apache Flink **2.3.1** course in Java (Corretto 21). Each chapter in
+Hands-on Apache Flink **2.3.1** course in Java (Amazon Corretto 17). Each chapter in
 [`src/main/java/learn/flink`](src/main/java/learn/flink) is a runnable job. The course site is in
 [`docs/index.html`](docs/index.html) and is served by GitHub Pages, with an animation for every concept.
 
 ## Setup
 ```bash
-brew install --cask corretto@21
+sdk install java 17.0.21.1.2-amzn   # SDKMAN, or: brew install --cask corretto@17
 brew install maven
 ```
 Start Kafka Dev Studio (`kds start`, broker `localhost:19092`), then create the topics:
@@ -17,6 +17,14 @@ for t in orders orders-enriched words payments threshold totals; do
   docker exec kds-broker-1 /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 \
     --create --if-not-exists --topic $t --partitions 1 --replication-factor 1
 done
+```
+
+## Java version
+Any JDK 17 or newer works (17, 21 and 25 tested). The build always produces Java 17 bytecode, so one jar runs everywhere.
+```bash
+sdk use java 25.0.5.1+2-tem            # switch your local JDK (SDKMAN); nothing else to change
+FLINK_JAVA=21 docker compose up -d     # run the Docker cluster on Java 21 (17 or 21; default 17)
+mvn -q package -Djava.release=21       # only if you want Java 21 language features; the cluster must then be 21 too
 ```
 
 ## Run a chapter

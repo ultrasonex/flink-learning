@@ -7,7 +7,11 @@
   <version>1.0</version>
 
   <properties>
-    <maven.compiler.release>21</maven.compiler.release>
+    <!-- Bytecode level. 17 = lowest Java Flink 2.3 + this code support, so the jar runs on any JDK 17+ (17, 21, 25 tested).
+         Raise with -Djava.release=21 only if you use newer language features; the Docker image must then be at least that version.
+         (Not "java.version": that name is taken by the running JVM.) -->
+    <java.release>17</java.release>
+    <maven.compiler.release>${java.release}</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <flink.version>2.3.1</flink.version>
     <kafka.connector.version>5.1.0-2.3</kafka.connector.version>

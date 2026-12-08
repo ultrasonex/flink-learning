@@ -175,10 +175,14 @@ footer{padding:40px 0;font-size:15px;color:var(--mute)}
 <div class="ch-head"><div class="ch-num">00</div><div><h2>Set up your lab</h2><div class="sub">Java, Maven, Kafka topics, and two ways to run a job</div></div></div>
 <div class="prose">
 <h3>Install the tools</h3>
-<p>The project uses Flink <b>2.3.1</b> on Java 21 (Amazon Corretto). The Kafka connector is version <code>5.1.0-2.3</code>.</p>
-<pre><code>brew install --cask corretto@21
+<p>The project uses Flink <b>2.3.1</b> on Java 17 (Amazon Corretto). The Kafka connector is version <code>5.1.0-2.3</code>.</p>
+<pre><code>sdk install java 17.0.21.1.2-amzn    # with SDKMAN (sets JAVA_HOME)
+# or: brew install --cask corretto@17
 brew install maven
-java -version          # should say Corretto-21</code></pre>
+java -version                        # should say Corretto-17</code></pre>
+
+<h3>Choosing a Java version</h3>
+<p>Any JDK from 17 up works: 17, 21 and 25 were tested. The build always emits Java 17 bytecode, so switching your local JDK (<code>sdk use java ...</code>) needs no other change. The Docker cluster runs Java 17 by default; start it with <code>FLINK_JAVA=21 docker compose up -d</code> for 21. Only if you want newer language features, build with <code>mvn package -Djava.release=21</code>, and then the cluster must run 21 as well.</p>
 
 <h3>Start Kafka and create the topics</h3>
 <p>Start Kafka Dev Studio as usual (<code>kds start</code>, UI at <a href="http://localhost:3199">localhost:3199</a>). The broker listens on <code>localhost:19092</code> from your Mac and on <code>kds-broker-1:9092</code> inside Docker. Create these topics with <b>1 partition</b> each, in the UI or from the terminal:</p>
