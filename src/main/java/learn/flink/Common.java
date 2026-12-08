@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.flink.api.common.eventtime.WatermarkStrategy;
 import org.apache.flink.api.common.serialization.SimpleStringSchema;
 import org.apache.flink.configuration.Configuration;
@@ -21,6 +22,7 @@ import java.time.Duration;
 import java.util.Map;
 
 /** Shared helpers. Every chapter reads JSON strings from Kafka and turns them into POJOs. */
+@Slf4j
 public final class Common {
     private Common() {}
 
@@ -88,7 +90,7 @@ public final class Common {
         try {
             return JSON.readValue(json, type);
         } catch (Exception e) {
-            System.err.println("Skipping bad JSON: " + json);
+            log.warn("Skipping bad JSON: {}", json); // runs on the TaskManager: shows in its log
             return null;
         }
     }

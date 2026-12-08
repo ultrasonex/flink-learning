@@ -1,6 +1,7 @@
 package learn.flink;
 
 import learn.flink.Common.Order;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.flink.api.common.functions.OpenContext;
 import org.apache.flink.api.common.state.ValueState;
 import org.apache.flink.api.common.state.ValueStateDescriptor;
@@ -50,6 +51,7 @@ public class Ch08Checkpointing {
     }
 
     /** Fails on "crash" once per JVM (static flag), so the restarted job gets past the same message. */
+    @Slf4j
     static class TotalWithCrash extends KeyedProcessFunction<String, Order, String> {
         static volatile boolean crashed = false;
         private transient ValueState<Double> total;
@@ -68,7 +70,7 @@ public class Ch08Checkpointing {
             double t = (total.value() == null ? 0 : total.value()) + o.getAmount();
             total.update(t);
             String line = o.getCustomer() + " total=" + t;
-            System.out.println(line);
+            log.info(line); // TaskManager log: web UI -> Task Managers -> Logs
             out.collect(line);
         }
     }
