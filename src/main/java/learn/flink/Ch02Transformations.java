@@ -9,10 +9,11 @@ import org.apache.flink.util.Collector;
 /**
  * Chapter 2: stateless transformations: map, filter, flatMap, and a first keyBy + sum (word count).
  *
- * Kafka Dev Studio: create topic "words" (1 partition) and send plain text lines, for example:
- *   the quick brown fox
+ * Kafka Dev Studio: topic "words" (1 partition). Producer, Custom JSON tab, Start with interval 1000 ms:
+ *   {"text":"{{sentence}}"}
+ * Or send your own lines, as JSON or as plain text:
+ *   {"text":"the quick brown fox"}
  *   the lazy dog
- *   flink is fast and the fox agrees
  * Expected output: running counts like (the,1) (the,2) (fox,2) ...
  * Words of 2 letters or less are filtered out.
  */
@@ -23,7 +24,9 @@ public class Ch02Transformations {
         env.fromSource(Common.kafkaSource("words", "ch02"), WatermarkStrategy.noWatermarks(), "words").setParallelism(1)
            // flatMap: 1 line in -> 0..n words out
            .flatMap((String line, Collector<String> out) -> {
-               for (String w : line.toLowerCase().split("\\W+")) out.collect(w);
+               String text = line;
+               if (line.startsWith("{")) { Sentence s = Common.parse(line, Sentence.class); text = s == null || s.text == null ? "" : s.text; }
+               for (String w : text.toLowerCase().split("\\W+")) out.collect(w);
            }).returns(Types.STRING).name("split")
            // filter: keep or drop
            .filter(w -> w.length() > 2).name("drop-short")
@@ -35,5 +38,10 @@ public class Ch02Transformations {
            .print();
 
         env.execute("ch02-transformations");
+    }
+
+    /** {"text": "..."}: the shape Kafka Dev Studio's Faker template produces. */
+    public static class Sentence {
+        public String text;
     }
 }

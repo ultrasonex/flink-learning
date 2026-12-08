@@ -11,7 +11,7 @@ x-flink: &flink
       execution.checkpointing.dir: file:///tmp/flink-checkpoints
   volumes:
     - ./checkpoints:/tmp/flink-checkpoints
-    - ./target:/opt/jobs
+    - .:/opt/flink-learning:ro   # the project, not ./target: "mvn clean" recreates target and would break the mount
 
 services:
   jobmanager:

@@ -190,14 +190,23 @@ java -version                        # should say Corretto-17</code></pre>
   docker exec kds-broker-1 /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 \
     --create --if-not-exists --topic $t --partitions 1 --replication-factor 1
 done</code></pre>
-<p>Most chapters use one message shape. Paste it into the producer in Kafka Dev Studio:</p>
+<h3>Generate data with Faker</h3>
+<p>Kafka Dev Studio fills <code>{{...}}</code> placeholders with Faker data. In the <b>Produce</b> panel, pick the <b>Custom JSON</b> tab, choose the topic, set batch size <b>1</b> and interval <b>1000 ms</b>, paste a template and press <b>Start</b>. Each chapter's "Try it" box says which template to use.</p>
+<table>
+<tr><th>Topic</th><th>Custom JSON template</th></tr>
+<tr><td><code>orders</code></td><td><code>{"orderId":"{{pick:o1,o2,o3,o4,o5}}","customer":"{{pick:alice,bob,carol}}","amount":"{{float:1-2000}}","ts":"{{ts}}"}</code></td></tr>
+<tr><td><code>payments</code></td><td><code>{"orderId":"{{pick:o1,o2,o3,o4,o5}}","method":"{{pick:card,cash,paypal}}","ts":"{{ts}}"}</code></td></tr>
+<tr><td><code>words</code></td><td><code>{"text":"{{sentence}}"}</code></td></tr>
+</table>
+<p>A placeholder must be the whole value. <code>{{float:1-2000}}</code> and <code>{{ts}}</code> become JSON numbers, and <code>{{ts}}</code> is the current time in epoch milliseconds, so Faker data is live event time. Order IDs come from a small pool so that orders and payments can join.</p>
+<p><b>Exact experiments.</b> Watermarks, lateness and crashes need precise timestamps, so those chapters also list hand-written messages such as:</p>
 <pre><code>{"orderId":"o1","customer":"alice","amount":42.5,"ts":1000}</code></pre>
-<p><code>ts</code> is the event time in milliseconds. Small numbers such as 1000 or 12000 keep the time arithmetic easy to follow.</p>
+<p>Small values such as 1000 or 12000 keep the arithmetic easy. Don't mix them with Faker traffic in the same run: next to <code>{{ts}}</code> (today), <code>ts: 1000</code> is decades late. Restart the job between the two.</p>
 
 <h3>Two ways to run every chapter</h3>
 <table>
 <tr><th></th><th>Local MiniCluster</th><th>Docker session cluster</th></tr>
-<tr><td>Command</td><td><code>mvn -q compile exec:exec -Dmain=learn.flink.Ch03KafkaIO</code></td><td><code>mvn -q package</code> then<br><code>docker compose exec jobmanager flink run -d -c learn.flink.Ch03KafkaIO /opt/jobs/flink-learning.jar</code></td></tr>
+<tr><td>Command</td><td><code>mvn -q compile exec:exec -Dmain=learn.flink.Ch03KafkaIO</code></td><td><code>mvn -q package</code> then<br><code>docker compose exec jobmanager flink run -d -c learn.flink.Ch03KafkaIO /opt/flink-learning/target/flink-learning.jar</code></td></tr>
 <tr><td>Processes</td><td>One JVM runs the JobManager, the TaskManagers, and your job</td><td>A JobManager plus 2 TaskManagers in separate containers, 2 slots each</td></tr>
 <tr><td>Kafka address</td><td><code>localhost:19092</code></td><td><code>kds-broker-1:9092</code> (set by <code>KAFKA_BROKERS</code>)</td></tr>
 <tr><td>Web UI</td><td><a href="http://localhost:8082">localhost:8082</a></td><td><a href="http://localhost:8081">localhost:8081</a></td></tr>
@@ -264,7 +273,8 @@ env.execute("ch01-hello-flink");                            // only now does any
    .print();</script>
 <div class="note try"><b>Try it</b>
 <pre><code>mvn -q compile exec:exec -Dmain=learn.flink.Ch02Transformations</code></pre>
-<p>In Kafka Dev Studio, send plain text to topic <code>words</code>: <code>the quick brown fox</code>, then <code>the lazy dog</code>. Expected output: <code>(the,1)</code> … <code>(the,2)</code>. "the" counts up while "is" and "a" never show up.</p></div>
+<p><b>Live data:</b> start the Faker <code>words</code> template, <code>{"text":"{{sentence}}"}</code>. You'll see Latin-ish counts like <code>(suggero,2)</code>.</p>
+<p><b>Exact:</b> send <code>{"text":"the quick brown fox"}</code>, then <code>the lazy dog</code> (plain text works too). Expected: <code>(the,1)</code> … <code>(the,2)</code>. "the" counts up, while short words such as "is" and "a" never show up.</p></div>
 <div class="note pit"><b>Pitfall</b><p>An error like <em>"The return type of function could not be determined automatically"</em> means a lambda lost its generic type. Add <code>.returns(...)</code> or use an anonymous class.</p></div>
 </div>
 <button class="done-btn" data-done="ch2" aria-pressed="false">Mark chapter done</button>
@@ -294,7 +304,8 @@ Common.orders(env, "ch03")                             // KafkaSource + JSON par
       .sinkTo(Common.kafkaSink("orders-enriched", DeliveryGuarantee.AT_LEAST_ONCE));</script>
 <div class="note try"><b>Try it</b>
 <pre><code>mvn -q compile exec:exec -Dmain=learn.flink.Ch03KafkaIO</code></pre>
-<p>Produce to <code>orders</code>:</p>
+<p><b>Live data:</b> start the Faker <code>orders</code> template (Chapter 0).</p>
+<p><b>Exact:</b> produce to <code>orders</code>:</p>
 <pre><code>{"orderId":"o1","customer":"alice","amount":42.5,"ts":1000}
 {"orderId":"o2","customer":"bob","amount":250,"ts":2000}</code></pre>
 <p>Consume <code>orders-enriched</code> in Kafka Dev Studio. You get each order back with <code>"tier":"small"</code> or <code>"tier":"big"</code>.</p></div>
@@ -332,6 +343,8 @@ Common.orders(env, "ch03")                             // KafkaSource + JSON par
 }</script>
 <div class="note try"><b>Try it</b>
 <pre><code>mvn -q compile exec:exec -Dmain=learn.flink.Ch04KeyedState</code></pre>
+<p><b>Live data:</b> start the Faker <code>orders</code> template (Chapter 0).</p>
+<p><b>Exact:</b></p>
 <pre><code>{"orderId":"o1","customer":"alice","amount":10,"ts":1000}
 {"orderId":"o2","customer":"bob","amount":5,"ts":2000}
 {"orderId":"o3","customer":"alice","amount":20,"ts":3000}</code></pre>
@@ -358,7 +371,8 @@ Common.orders(env, "ch03")                             // KafkaSource + JSON par
 ctx.timerService().currentWatermark();             // read it inside a ProcessFunction</script>
 <div class="note try"><b>Try it</b>
 <pre><code>mvn -q compile exec:exec -Dmain=learn.flink.Ch05Watermarks</code></pre>
-<p>Send these one at a time to <code>orders</code>:</p>
+<p><b>Live data:</b> with the Faker <code>orders</code> template, events arrive in order, and the watermark follows the clock about 5 s behind. Nothing is late.</p>
+<p><b>Exact (restart the job first):</b> send these one at a time to <code>orders</code>:</p>
 <pre><code>{"orderId":"a","customer":"alice","amount":1,"ts":10000}
 {"orderId":"b","customer":"alice","amount":1,"ts":20000}
 {"orderId":"c","customer":"alice","amount":1,"ts":17000}
@@ -396,6 +410,8 @@ ctx.timerService().currentWatermark();             // read it inside a ProcessFu
 <pre><code>mvn -q compile exec:exec -Dmain=learn.flink.Ch06Windows                       # tumbling
 mvn -q compile exec:exec -Dmain=learn.flink.Ch06Windows -Dargs=sliding
 mvn -q compile exec:exec -Dmain=learn.flink.Ch06Windows -Dargs=session</code></pre>
+<p><b>Live data:</b> start the Faker <code>orders</code> template. Every 10 s, each customer's window fires with lines like <code>[1796695260000,1796695270000) alice sum=2123.3 count=3</code>.</p>
+<p><b>Exact (restart the job first):</b></p>
 <pre><code>{"orderId":"1","customer":"alice","amount":10,"ts":1000}
 {"orderId":"2","customer":"alice","amount":20,"ts":4000}
 {"orderId":"3","customer":"bob","amount":5,"ts":8000}
@@ -433,6 +449,8 @@ public void onTimer(long ts, OnTimerContext ctx, Collector<String> out) throws E
 }</script>
 <div class="note try"><b>Try it</b>
 <pre><code>mvn -q compile exec:exec -Dmain=learn.flink.Ch07ProcessFunction</code></pre>
+<p><b>Live data:</b> start the Faker <code>orders</code> template. Amounts of 1000 or more appear as <code>big-order&gt;</code> lines. Press Stop in the producer, and 15 s later every customer gets an inactivity ALERT.</p>
+<p><b>Exact:</b></p>
 <pre><code>{"orderId":"o1","customer":"alice","amount":10,"ts":1000}
 {"orderId":"o2","customer":"bob","amount":5000,"ts":2000}</code></pre>
 <p>You'll see <code>big-order&gt; Order{o2, bob, 5000.0 …}</code> immediately, then <code>ALERT: alice inactive for 15s</code> about 15 seconds later. Send another order for alice before then, and her alert moves.</p></div>
@@ -466,6 +484,8 @@ KafkaSink.<String>builder()
         ...</script>
 <div class="note try"><b>Try it: crash and recover</b>
 <pre><code>mvn -q compile exec:exec -Dmain=learn.flink.Ch08Checkpointing</code></pre>
+<p><b>Live data:</b> start the Faker <code>orders</code> template, let it run for a while, then send <code>{"orderId":"x","customer":"crash","amount":0,"ts":0}</code> by hand. The totals continue after the restart, from the last checkpoint.</p>
+<p><b>Exact:</b></p>
 <pre><code>{"orderId":"o1","customer":"alice","amount":10,"ts":1000}
 {"orderId":"o2","customer":"alice","amount":10,"ts":2000}
    (wait more than 5 s so a checkpoint completes)
@@ -478,7 +498,7 @@ docker compose up -d taskmanager     # bring it back</code></pre>
 <p><b>Savepoint and resume:</b></p>
 <pre><code>docker compose exec jobmanager flink stop --savepointPath file:///tmp/flink-checkpoints/sp &lt;jobId&gt;
 docker compose exec jobmanager flink run -d -s file:///tmp/flink-checkpoints/sp/savepoint-xxxx \
-    -c learn.flink.Ch08Checkpointing /opt/jobs/flink-learning.jar</code></pre></div>
+    -c learn.flink.Ch08Checkpointing /opt/flink-learning/target/flink-learning.jar</code></pre></div>
 <div class="note pit"><b>Pitfall</b><p>Exactly-once output is visible only to consumers that read with <code>isolation.level=read_committed</code>, and only after each checkpoint. A long checkpoint interval means high output latency.</p></div>
 </div>
 <button class="done-btn" data-done="ch8" aria-pressed="false">Mark chapter done</button>
@@ -510,6 +530,8 @@ orders.keyBy(o -> o.customer).connect(rules)
       });</script>
 <div class="note try"><b>Try it: interval join</b>
 <pre><code>mvn -q compile exec:exec -Dmain=learn.flink.Ch09Joins</code></pre>
+<p><b>Live data:</b> start the Faker <code>orders</code> and <code>payments</code> templates at the same time. They share order IDs o1 to o5, so you'll see <code>PAID o3 alice 941.9 by card after 3142 ms</code> whenever a payment lands within 10 s of an order.</p>
+<p><b>Exact (restart the job first):</b></p>
 <pre><code>orders:   {"orderId":"o1","customer":"alice","amount":42,"ts":1000}
 payments: {"orderId":"o1","method":"card","ts":5000}
 orders:   {"orderId":"o2","customer":"bob","amount":7,"ts":2000}
@@ -546,7 +568,7 @@ t.executeSql("""
     GROUP BY window_start, window_end, customer""");</script>
 <div class="note try"><b>Try it</b>
 <pre><code>mvn -q compile exec:exec -Dmain=learn.flink.Ch10Sql</code></pre>
-<p>Send the Chapter 6 messages. You'll get the same answer, written in SQL: <code>+I[1970-01-01T00:00, 1970-01-01T00:00:10, alice, 30.0, 2]</code>. The program also prints the optimizer's plan. Read it, and you'll recognise the operators from earlier chapters.</p></div>
+<p><b>Live data:</b> start the Faker <code>orders</code> template. A row per customer prints every 10 s. <b>Exact:</b> send the Chapter 6 messages, and you'll get the same answer as Chapter 6, written in SQL: <code>+I[1970-01-01T00:00, 1970-01-01T00:00:10, alice, 30.0, 2]</code>. The program also prints the optimizer's plan. Read it, and you'll recognise the operators from earlier chapters.</p></div>
 <div class="note pit"><b>Pitfall</b><p>Some words are reserved in Flink SQL (<code>out</code>, <code>value</code>, <code>timestamp</code>, <code>user</code>, …). Quote them with backticks or pick another name. This course's first draft named a table <code>out</code> and failed to parse.</p></div>
 </div>
 <button class="done-btn" data-done="ch10" aria-pressed="false">Mark chapter done</button>
@@ -578,7 +600,7 @@ env.enableCheckpointing(5_000);
 // the same RunningTotal from Chapter 4 runs unchanged on ForSt</script>
 <div class="note try"><b>Try it</b>
 <pre><code>mvn -q compile exec:exec -Dmain=learn.flink.Ch11ForStState</code></pre>
-<p>Send the Chapter 4 messages. The results are the same, but now look at <code>/tmp/flink-checkpoints/forst</code> locally, or <code>./checkpoints/forst</code> when the job runs on Docker. The state's primary files are there, not inside the TaskManager.</p></div>
+<p>Start the Faker <code>orders</code> template, or send the Chapter 4 messages. The results are the same as Chapter 4, but now look at <code>/tmp/flink-checkpoints/forst</code> locally, or <code>./checkpoints/forst</code> when the job runs on Docker. The state's primary files are there, not inside the TaskManager.</p></div>
 <div class="note pit"><b>Pitfall</b><p>Remote state trades latency for elasticity. Each cache miss is a remote read, which is why the async state API exists. Benchmark with your own access pattern before you switch a large job.</p></div>
 </div>
 <button class="done-btn" data-done="ch11" aria-pressed="false">Mark chapter done</button>

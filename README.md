@@ -27,6 +27,18 @@ FLINK_JAVA=21 docker compose up -d     # run the Docker cluster on Java 21 (17 o
 mvn -q package -Djava.release=21       # only if you want Java 21 language features; the cluster must then be 21 too
 ```
 
+## Test data with Faker (Kafka Dev Studio)
+Produce panel, **Custom JSON** tab, batch size 1, interval 1000 ms, **Start**:
+
+| Topic | Template |
+|---|---|
+| `orders` | `{"orderId":"{{pick:o1,o2,o3,o4,o5}}","customer":"{{pick:alice,bob,carol}}","amount":"{{float:1-2000}}","ts":"{{ts}}"}` |
+| `payments` | `{"orderId":"{{pick:o1,o2,o3,o4,o5}}","method":"{{pick:card,cash,paypal}}","ts":"{{ts}}"}` |
+| `words` | `{"text":"{{sentence}}"}` |
+
+`{{ts}}` is the current time, so Faker data is live event time. For exact watermark, lateness and crash
+experiments, use the hand-written messages in each class's header, and restart the job between the two kinds of data.
+
 ## Run a chapter
 Local MiniCluster (one JVM, web UI on http://localhost:8082):
 ```bash
@@ -37,7 +49,7 @@ Docker session cluster (JobManager + 2 TaskManagers, UI on http://localhost:8081
 ```bash
 docker compose up -d
 mvn -q package
-docker compose exec jobmanager flink run -d -c learn.flink.Ch03KafkaIO /opt/jobs/flink-learning.jar
+docker compose exec jobmanager flink run -d -c learn.flink.Ch03KafkaIO /opt/flink-learning/target/flink-learning.jar
 docker compose logs -f taskmanager          # print() output
 ```
 
