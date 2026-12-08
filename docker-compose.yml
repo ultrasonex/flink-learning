@@ -8,6 +8,8 @@ x-flink: &flink
     FLINK_PROPERTIES: |
       jobmanager.rpc.address: jobmanager
       taskmanager.numberOfTaskSlots: 2
+      # spread a job's slots across TaskManagers instead of filling one first (so both show task logs)
+      taskmanager.load-balance.mode: SLOTS
       execution.checkpointing.dir: file:///tmp/flink-checkpoints
   volumes:
     - ./checkpoints:/tmp/flink-checkpoints
