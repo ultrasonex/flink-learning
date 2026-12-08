@@ -1,0 +1,976 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flink, by moving parts: a hands-on Apache Flink 2 course in Java</title>
+<meta name="description" content="Learn Apache Flink 2.3 with Java. Twelve chapters, each with an animation you can step through and a job you can run against Kafka.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#FFFFFF; --ink:#000000; --mute:#3B3B3B;
+  --blue:#1446FF; --orange:#FF6A00; --red:#D7001E; --green:#00873C; --yellow:#FFE500;
+  --rule:4px solid var(--ink);
+  --body:"Archivo",system-ui,sans-serif; --mono:"JetBrains Mono",ui-monospace,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:24px}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 18px/1.62 var(--body);font-variation-settings:"wdth" 100}
+a{color:inherit;text-decoration-thickness:2px;text-underline-offset:3px}
+:focus-visible{outline:4px solid var(--blue);outline-offset:3px}
+
+/* layout */
+.shell{display:grid;grid-template-columns:290px minmax(0,1fr);min-height:100vh}
+nav.toc{position:sticky;top:0;height:100vh;overflow:auto;border-right:var(--rule);padding:28px 0 40px}
+.toc .brand{display:block;padding:0 24px 20px;font-weight:900;font-variation-settings:"wdth" 125;font-size:22px;line-height:1.05;text-decoration:none;border-bottom:var(--rule)}
+.toc ol{list-style:none;margin:0;padding:0}
+.toc li a{display:grid;grid-template-columns:38px 1fr 18px;gap:6px;align-items:baseline;padding:10px 24px;text-decoration:none;font-size:16px;line-height:1.3;border-bottom:2px solid var(--ink)}
+.toc li a .n{font-weight:800;font-variation-settings:"wdth" 125;font-variant-numeric:tabular-nums}
+.toc li a:hover{background:#F0F0F0}
+.toc li a[aria-current="true"]{background:var(--ink);color:var(--paper)}
+.toc li a .chk{font-weight:900}
+.toc .progress{padding:16px 24px;font-size:15px}
+.toc .bar{height:10px;border:2px solid var(--ink);margin-top:6px}
+.toc .bar i{display:block;height:100%;background:var(--ink);width:0;transition:width .4s}
+
+main{padding:0 56px 120px;max-width:1000px}
+.prose{max-width:720px}
+
+/* hero */
+header.hero{padding:64px 0 40px;border-bottom:var(--rule)}
+.hero h1{font-weight:900;font-variation-settings:"wdth" 125;font-size:clamp(46px,7vw,92px);line-height:.92;letter-spacing:-.02em;margin:0 0 24px}
+.hero p{font-size:21px;max-width:640px;margin:0 0 10px}
+.hero svg{display:block;width:100%;height:auto;margin-top:36px}
+.stream-dot{animation:flow 7s linear infinite}
+@keyframes flow{from{transform:translateX(-40px)}to{transform:translateX(1040px)}}
+
+/* chapters */
+section.ch{padding:72px 0 40px;border-bottom:var(--rule)}
+.ch-head{display:grid;grid-template-columns:auto 1fr;gap:28px;align-items:end;margin-bottom:28px}
+.ch-num{font-weight:900;font-variation-settings:"wdth" 125;font-size:120px;line-height:.78;font-variant-numeric:tabular-nums;-webkit-text-stroke:3px var(--ink);color:transparent}
+.ch-head h2{font-weight:850;font-variation-settings:"wdth" 112;font-size:clamp(30px,3.6vw,44px);line-height:1.02;margin:0;letter-spacing:-.01em}
+.ch-head .sub{font-size:17px;color:var(--mute);margin-top:8px}
+h3{font-weight:800;font-variation-settings:"wdth" 110;font-size:24px;margin:40px 0 10px}
+p{margin:0 0 16px}
+ul,ol.steps{padding-left:22px;margin:0 0 16px}
+li{margin:4px 0}
+code{font:500 .86em var(--mono);background:#EDEDED;padding:1px 5px;border-radius:3px}
+pre{background:var(--ink);color:#fff;font:14px/1.55 var(--mono);padding:20px 22px;overflow:auto;margin:16px 0 24px;border-radius:0}
+pre code{background:none;padding:0;color:inherit;font-size:inherit}
+pre .c{color:#9FB6FF}
+table{border-collapse:collapse;width:100%;margin:12px 0 24px;font-size:16px}
+th,td{border:2px solid var(--ink);padding:8px 12px;text-align:left;vertical-align:top}
+th{background:var(--ink);color:#fff;font-weight:700}
+
+/* callouts */
+.note{border:3px solid var(--ink);padding:16px 20px 6px;margin:24px 0;position:relative}
+.note>b:first-child{display:block;font-weight:850;font-variation-settings:"wdth" 112;font-size:19px;margin-bottom:6px}
+.note.key{border-left-width:14px}
+.note.try{border-color:var(--blue);border-left-width:14px}
+.note.try>b:first-child{color:var(--blue)}
+.note.pit{border-color:var(--red);border-left-width:14px}
+.note.pit>b:first-child{color:var(--red)}
+.note pre{margin:10px 0 14px}
+
+/* animation stage */
+figure.stage{margin:28px 0 32px;border:var(--rule)}
+figure.stage svg{display:block;width:100%;height:auto;background:#fff;border-bottom:var(--rule)}
+.ctrl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 14px;border-bottom:2px solid var(--ink)}
+.ctrl button{font:700 16px var(--body);font-variation-settings:"wdth" 110;background:#fff;color:var(--ink);border:3px solid var(--ink);padding:6px 16px;cursor:pointer;min-width:84px}
+.ctrl button:hover{background:var(--yellow)}
+.ctrl button.primary{background:var(--ink);color:#fff}
+.ctrl button.primary:hover{background:var(--blue);border-color:var(--blue)}
+.ctrl button:disabled{opacity:.35;cursor:default;background:#fff}
+.ctrl .cnt{margin-left:auto;font:600 14px var(--mono)}
+.cap{padding:14px 18px 16px;font-size:18px;min-height:84px;margin:0}
+.legend{display:flex;flex-wrap:wrap;gap:16px;padding:10px 14px;border-top:2px solid var(--ink);font-size:14px}
+.legend span::before{content:"";display:inline-block;width:12px;height:12px;border:2px solid var(--ink);border-radius:50%;margin-right:6px;vertical-align:-1px;background:var(--sw)}
+
+/* svg vocabulary */
+svg .box{fill:#fff;stroke:var(--ink);stroke-width:3}
+svg .box.strong{fill:var(--ink)}
+svg .box.strong+text{fill:#fff}
+svg .slot{fill:#F2F2F2;stroke:var(--ink);stroke-width:2;stroke-dasharray:6 4}
+svg .dead{fill:#FFE3E6;stroke:var(--red)}
+svg .okbox{fill:#E3F5EA;stroke:var(--green)}
+svg text{font-family:var(--body);fill:var(--ink)}
+svg .t{font-size:16px;font-weight:700}
+svg .small{font-size:14px;font-weight:700}
+svg .tiny{font-size:12px;font-weight:600}
+svg .mono{font-family:var(--mono);font-size:14px;font-weight:500}
+svg .muted{fill:var(--mute)}
+svg .ln{stroke:var(--ink);stroke-width:3;fill:none}
+svg .ln.thin{stroke-width:2}
+svg .ln.dash{stroke-dasharray:7 6}
+svg .ah{fill:var(--ink)}
+svg .mv{transition:transform .9s cubic-bezier(.6,0,.25,1),opacity .5s}
+svg .pill rect{stroke:var(--ink);stroke-width:2.5;fill:#fff}
+svg .pill text{font-size:13px;font-weight:700}
+svg .pill.k-a rect{fill:var(--blue)} svg .pill.k-a text{fill:#fff}
+svg .pill.k-b rect{fill:var(--orange)}
+svg .pill.late rect{fill:var(--red)} svg .pill.late text{fill:#fff}
+svg .pill.hl rect{fill:var(--yellow)}
+svg .pill.ok rect{fill:var(--green)} svg .pill.ok text{fill:#fff}
+svg .pill.inv rect{fill:var(--ink)} svg .pill.inv text{fill:#fff}
+svg .win{fill:#fff;stroke:var(--ink);stroke-width:2.5;transition:fill .5s}
+svg .win.fired{fill:var(--blue)}
+svg .win.fired+text{fill:#fff}
+svg .sqlhl{fill:var(--yellow);opacity:0;transition:opacity .4s}
+svg .node.on rect{fill:var(--yellow)}
+svg .blk{fill:var(--blue);stroke:var(--ink);stroke-width:1.5}
+
+.done-btn{font:700 16px var(--body);border:3px solid var(--ink);background:#fff;padding:10px 18px;cursor:pointer;margin-top:12px}
+.done-btn[aria-pressed="true"]{background:var(--ink);color:#fff}
+
+footer{padding:40px 0;font-size:15px;color:var(--mute)}
+
+@media (max-width:900px){
+  .shell{grid-template-columns:1fr}
+  nav.toc{position:static;height:auto;border-right:0;border-bottom:var(--rule)}
+  main{padding:0 20px 80px}
+  .ch-num{font-size:76px}
+  .ch-head{gap:16px}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  svg .mv,svg .win,.toc .bar i{transition:none}
+  .stream-dot{animation:none}
+}
+</style>
+</head>
+<body>
+<div class="shell">
+<nav class="toc" aria-label="Chapters">
+  <a class="brand" href="#top">Flink, by moving parts</a>
+  <div class="progress"><span id="progText">0 of 12 chapters done</span><div class="bar" aria-hidden="true"><i id="progBar"></i></div></div>
+  <ol id="tocList"></ol>
+</nav>
+
+<main id="top">
+<header class="hero">
+  <h1>Flink, by moving parts</h1>
+  <p>A hands-on course in Apache Flink 2.3 with Java. Each chapter explains one idea, shows it moving in an animation you can step through, and gives you a job you can run against your own Kafka.</p>
+  <p>You need the companion project <code>flink-learning</code> and Kafka Dev Studio. Chapter 0 sets both up.</p>
+  <svg viewBox="0 0 1000 120" role="img" aria-label="Records flowing through a Flink operator">
+    <line x1="0" y1="60" x2="1000" y2="60" stroke="#000" stroke-width="6"/>
+    <g fill="#1446FF" stroke="#000" stroke-width="3">
+      <circle class="stream-dot" cx="0" cy="60" r="13" style="animation-delay:0s"/>
+      <circle class="stream-dot" cx="0" cy="60" r="13" style="animation-delay:-2.4s"/>
+      <circle class="stream-dot" cx="0" cy="60" r="13" style="animation-delay:-4.9s"/>
+    </g>
+    <g fill="#FF6A00" stroke="#000" stroke-width="3">
+      <circle class="stream-dot" cx="0" cy="60" r="13" style="animation-delay:-1.2s"/>
+      <circle class="stream-dot" cx="0" cy="60" r="13" style="animation-delay:-3.7s"/>
+      <circle class="stream-dot" cx="0" cy="60" r="13" style="animation-delay:-6.1s"/>
+    </g>
+    <rect x="430" y="22" width="140" height="76" fill="#000"/>
+    <text x="500" y="68" text-anchor="middle" style="fill:#fff;font:800 22px Archivo,sans-serif">operator</text>
+  </svg>
+</header>
+
+<!-- ============ 0 ============ -->
+<section class="ch" id="ch0" data-title="Set up your lab">
+<div class="ch-head"><div class="ch-num">00</div><div><h2>Set up your lab</h2><div class="sub">Java, Maven, Kafka topics, and two ways to run a job</div></div></div>
+<div class="prose">
+<h3>Install the tools</h3>
+<p>The project uses Flink <b>2.3.1</b> on Java 21 (Amazon Corretto). The Kafka connector is version <code>5.1.0-2.3</code>.</p>
+<pre><code>brew install --cask corretto@21
+brew install maven
+java -version          # should say Corretto-21</code></pre>
+
+<h3>Start Kafka and create the topics</h3>
+<p>Start Kafka Dev Studio as usual (<code>kds start</code>, UI at <a href="http://localhost:3199">localhost:3199</a>). The broker listens on <code>localhost:19092</code> from your Mac and on <code>kds-broker-1:9092</code> inside Docker. Create these topics with <b>1 partition</b> each, in the UI or from the terminal:</p>
+<pre><code>for t in orders orders-enriched words payments threshold totals; do
+  docker exec kds-broker-1 /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 \
+    --create --if-not-exists --topic $t --partitions 1 --replication-factor 1
+done</code></pre>
+<p>Most chapters use one message shape. Paste it into the producer in Kafka Dev Studio:</p>
+<pre><code>{"orderId":"o1","customer":"alice","amount":42.5,"ts":1000}</code></pre>
+<p><code>ts</code> is the event time in milliseconds. Small numbers such as 1000 or 12000 keep the time arithmetic easy to follow.</p>
+
+<h3>Two ways to run every chapter</h3>
+<table>
+<tr><th></th><th>Local MiniCluster</th><th>Docker session cluster</th></tr>
+<tr><td>Command</td><td><code>mvn -q compile exec:exec -Dmain=learn.flink.Ch03KafkaIO</code></td><td><code>mvn -q package</code> then<br><code>docker compose exec jobmanager flink run -d -c learn.flink.Ch03KafkaIO /opt/jobs/flink-learning.jar</code></td></tr>
+<tr><td>Processes</td><td>One JVM runs the JobManager, the TaskManagers, and your job</td><td>A JobManager plus 2 TaskManagers in separate containers, 2 slots each</td></tr>
+<tr><td>Kafka address</td><td><code>localhost:19092</code></td><td><code>kds-broker-1:9092</code> (set by <code>KAFKA_BROKERS</code>)</td></tr>
+<tr><td>Web UI</td><td><a href="http://localhost:8082">localhost:8082</a></td><td><a href="http://localhost:8081">localhost:8081</a></td></tr>
+<tr><td>Output</td><td>Your terminal</td><td><code>docker compose logs -f taskmanager</code></td></tr>
+<tr><td>Use it for</td><td>A fast edit-and-run loop</td><td>Real slots, network shuffles, killing a TaskManager, savepoints</td></tr>
+</table>
+<div class="note key"><b>Does the MiniCluster reflect production?</b>
+<p>In most ways, yes. It is the same Flink runtime with the same operators, state backends, checkpoints, and watermarks, so a job that is correct locally is correct on a cluster. What it cannot show you: records serialized between separate processes, one TaskManager failing while the others survive, memory limits per container, and the job-submission path. The Docker cluster covers those, so run every chapter both ways at least once.</p></div>
+<pre><code>cd flink-learning
+docker compose up -d                 # joins Kafka Dev Studio's Docker network
+open http://localhost:8081           # 2 TaskManagers, 4 slots</code></pre>
+</div>
+<button class="done-btn" data-done="ch0" aria-pressed="false">Mark chapter done</button>
+</section>
+
+<!-- ============ 1 ============ -->
+<section class="ch" id="ch1" data-title="How a Flink job runs">
+<div class="ch-head"><div class="ch-num">01</div><div><h2>How a Flink job runs</h2><div class="sub">JobManager, TaskManagers, slots and parallelism</div></div></div>
+<div class="prose">
+<p>A Flink program does not process data line by line as your <code>main()</code> runs. Calls like <code>map()</code> and <code>print()</code> only <b>describe</b> a dataflow graph. Nothing moves until <code>env.execute()</code> sends that graph to a cluster.</p>
+<p>The cluster has two roles. The <b>JobManager</b> is the coordinator: it turns your graph into parallel tasks, schedules them, triggers checkpoints, and restarts things on failure. <b>TaskManagers</b> are the workers. Each offers a fixed number of <b>slots</b>, and a slot runs one parallel slice of the job.</p>
+<p><b>Parallelism</b> is how many copies of an operator run at once. With parallelism 2, Flink runs two map tasks, each seeing about half of the data.</p>
+</div>
+<figure class="stage" id="a1"></figure>
+<div class="prose">
+<script type="text/x-java" class="snippet">StreamExecutionEnvironment env = Common.env();          // local MiniCluster, or the cluster when submitted
+
+DataStream<String> words = env.fromData("hello", "flink", "streams", "are", "fun");
+words.map(String::toUpperCase).name("to-upper").print();
+
+System.out.println(env.getExecutionPlan());                 // the graph, as JSON
+env.execute("ch01-hello-flink");                            // only now does anything run</script>
+<div class="note try"><b>Try it</b>
+<p>No Kafka needed. Run it locally:</p>
+<pre><code>mvn -q compile exec:exec -Dmain=learn.flink.Ch01HelloFlink</code></pre>
+<p>You'll see lines like <code>2&gt; HELLO</code> and <code>1&gt; FLINK</code>. The prefix is the parallel subtask that printed the line, and the order changes between runs because two subtasks print at the same time. Then submit the same class to Docker and open the job in the UI at :8081 to see its graph.</p></div>
+<div class="note pit"><b>Pitfall</b><p>Code in <code>main()</code> runs once, on the client. Code inside your functions runs on TaskManagers, possibly on another machine. Don't rely on static variables or local files being shared between the two.</p></div>
+</div>
+<button class="done-btn" data-done="ch1" aria-pressed="false">Mark chapter done</button>
+</section>
+
+<!-- ============ 2 ============ -->
+<section class="ch" id="ch2" data-title="Transformations">
+<div class="ch-head"><div class="ch-num">02</div><div><h2>Transformations</h2><div class="sub">map, filter, flatMap, and operator chaining</div></div></div>
+<div class="prose">
+<p>Most of a pipeline is built from three stateless operators:</p>
+<ul>
+<li><b>map</b>: exactly one output for each input, such as parsing JSON or converting units.</li>
+<li><b>filter</b>: keep a record or drop it.</li>
+<li><b>flatMap</b>: zero, one or many outputs per input, such as splitting a line into words or skipping bad JSON.</li>
+</ul>
+<p>When neighbouring operators have the same parallelism and nothing redistributes data between them, Flink <b>chains</b> them into one task. Records then pass as plain method calls, with no serialization and no network. <code>keyBy</code> breaks a chain because it must send each key to a particular subtask.</p>
+</div>
+<figure class="stage" id="a2"></figure>
+<div class="prose">
+<script type="text/x-java" class="snippet">env.fromSource(Common.kafkaSource("words", "ch02"), WatermarkStrategy.noWatermarks(), "words")
+   .flatMap((String line, Collector<String> out) -> {
+       for (String w : line.toLowerCase().split("\\W+")) out.collect(w);
+   }).returns(Types.STRING)                        // lambdas erase generics: tell Flink the type
+   .filter(w -> w.length() > 2)
+   .map(w -> Tuple2.of(w, 1)).returns(Types.TUPLE(Types.STRING, Types.INT))
+   .keyBy(t -> t.f0)
+   .sum(1)
+   .print();</script>
+<div class="note try"><b>Try it</b>
+<pre><code>mvn -q compile exec:exec -Dmain=learn.flink.Ch02Transformations</code></pre>
+<p>In Kafka Dev Studio, send plain text to topic <code>words</code>: <code>the quick brown fox</code>, then <code>the lazy dog</code>. Expected output: <code>(the,1)</code> … <code>(the,2)</code>. "the" counts up while "is" and "a" never show up.</p></div>
+<div class="note pit"><b>Pitfall</b><p>An error like <em>"The return type of function could not be determined automatically"</em> means a lambda lost its generic type. Add <code>.returns(...)</code> or use an anonymous class.</p></div>
+</div>
+<button class="done-btn" data-done="ch2" aria-pressed="false">Mark chapter done</button>
+</section>
+
+<!-- ============ 3 ============ -->
+<section class="ch" id="ch3" data-title="Kafka in, Kafka out">
+<div class="ch-head"><div class="ch-num">03</div><div><h2>Kafka in, Kafka out</h2><div class="sub">KafkaSource, KafkaSink, offsets</div></div></div>
+<div class="prose">
+<p>A Kafka topic is split into partitions, and every message in a partition has an <b>offset</b>. <code>KafkaSource</code> assigns partitions to its parallel readers and tracks how far each one has read.</p>
+<p>The important part: Flink stores those offsets <b>in its own checkpoint</b>, together with the rest of the job's state. Committing offsets back to Kafka is only for monitoring tools. After a failure, Flink rewinds to the offsets in its checkpoint, so the input and the state always match.</p>
+<p>Where a brand-new job starts is set by <code>setStartingOffsets</code>: <code>latest()</code> (the default in this course, so you only see what you send), <code>earliest()</code> to replay the whole topic, or <code>committedOffsets(...)</code> to continue where a consumer group stopped.</p>
+</div>
+<figure class="stage" id="a3"></figure>
+<div class="prose">
+<script type="text/x-java" class="snippet">KafkaSource<String> source = KafkaSource.<String>builder()
+        .setBootstrapServers(BROKERS)
+        .setTopics("orders")
+        .setGroupId("ch03")
+        .setStartingOffsets(OffsetsInitializer.latest())
+        .setValueOnlyDeserializer(new SimpleStringSchema())
+        .build();
+
+env.enableCheckpointing(10_000);                       // offsets are snapshotted every 10 s
+Common.orders(env, "ch03")                             // KafkaSource + JSON parsing
+      .map(o -> ... "\"tier\":\"" + (o.amount >= 100 ? "big" : "small") + "\"}")
+      .sinkTo(Common.kafkaSink("orders-enriched", DeliveryGuarantee.AT_LEAST_ONCE));</script>
+<div class="note try"><b>Try it</b>
+<pre><code>mvn -q compile exec:exec -Dmain=learn.flink.Ch03KafkaIO</code></pre>
+<p>Produce to <code>orders</code>:</p>
+<pre><code>{"orderId":"o1","customer":"alice","amount":42.5,"ts":1000}
+{"orderId":"o2","customer":"bob","amount":250,"ts":2000}</code></pre>
+<p>Consume <code>orders-enriched</code> in Kafka Dev Studio. You get each order back with <code>"tier":"small"</code> or <code>"tier":"big"</code>.</p></div>
+<div class="note pit"><b>Pitfall</b><p>If a topic has fewer partitions than the source's parallelism, some readers get nothing to read. In event-time jobs, an idle reader holds the watermark back (Chapter 5). This course uses 1 partition and source parallelism 1 to keep things simple.</p></div>
+</div>
+<button class="done-btn" data-done="ch3" aria-pressed="false">Mark chapter done</button>
+</section>
+
+<!-- ============ 4 ============ -->
+<section class="ch" id="ch4" data-title="keyBy and keyed state">
+<div class="ch-head"><div class="ch-num">04</div><div><h2>keyBy and keyed state</h2><div class="sub">Partitioning by key, ValueState, ListState, TTL</div></div></div>
+<div class="prose">
+<p><code>keyBy(o -&gt; o.customer)</code> hashes the key and sends every record with that key to the same parallel subtask. This guarantee is what makes per-key state possible.</p>
+<p>Inside a keyed function, <code>getState(...)</code> returns a handle that is automatically <b>scoped to the current key</b>. You write <code>total.value()</code>, and Flink gives you alice's total while it processes alice and bob's total while it processes bob. State lives on the subtask, so reads are local and fast. Flink includes it in every checkpoint, so it survives failures.</p>
+<p>Main state types: <code>ValueState&lt;T&gt;</code> (one value), <code>ListState&lt;T&gt;</code>, <code>MapState&lt;K,V&gt;</code>, plus reducing and aggregating variants. Add a <b>TTL</b> so keys you no longer see don't stay in state forever.</p>
+</div>
+<figure class="stage" id="a4"></figure>
+<div class="prose">
+<script type="text/x-java" class="snippet">static class RunningTotal extends KeyedProcessFunction<String, Order, String> {
+    private transient ValueState<Double> total;
+
+    @Override
+    public void open(OpenContext ctx) {                       // Flink 2: OpenContext, not Configuration
+        var desc = new ValueStateDescriptor<>("total", Types.DOUBLE);
+        desc.enableTimeToLive(StateTtlConfig.newBuilder(Duration.ofHours(1)).build());
+        total = getRuntimeContext().getState(desc);
+    }
+
+    @Override
+    public void processElement(Order o, Context ctx, Collector<String> out) throws Exception {
+        double t = (total.value() == null ? 0 : total.value()) + o.amount;  // this key's value only
+        total.update(t);
+        out.collect(ctx.getCurrentKey() + " total=" + t);
+    }
+}</script>
+<div class="note try"><b>Try it</b>
+<pre><code>mvn -q compile exec:exec -Dmain=learn.flink.Ch04KeyedState</code></pre>
+<pre><code>{"orderId":"o1","customer":"alice","amount":10,"ts":1000}
+{"orderId":"o2","customer":"bob","amount":5,"ts":2000}
+{"orderId":"o3","customer":"alice","amount":20,"ts":3000}</code></pre>
+<p>Expected: <code>alice total=30.0 last3=[10.0, 20.0]</code>. All of alice's lines carry the same <code>1&gt;</code> or <code>2&gt;</code> prefix.</p></div>
+<div class="note pit"><b>Pitfall</b><p>Don't store per-key data in a regular Java field such as a <code>HashMap</code> in your function. It isn't checkpointed, it isn't scoped to keys, and it is lost on restart. Use Flink state.</p></div>
+</div>
+<button class="done-btn" data-done="ch4" aria-pressed="false">Mark chapter done</button>
+</section>
+
+<!-- ============ 5 ============ -->
+<section class="ch" id="ch5" data-title="Event time and watermarks">
+<div class="ch-head"><div class="ch-num">05</div><div><h2>Event time and watermarks</h2><div class="sub">When did it happen, as opposed to when did it arrive?</div></div></div>
+<div class="prose">
+<p><b>Processing time</b> is the clock on the machine. <b>Event time</b> is the timestamp inside the record, the time the order was actually placed. Event time gives the same answer whether you process live data or replay last month's, but events can arrive out of order.</p>
+<p>A <b>watermark</b> is Flink's way of saying "I don't expect any more events older than W". With <code>forBoundedOutOfOrderness(5 s)</code>, the watermark trails the largest timestamp seen by 5 seconds. Windows and event-time timers fire only when the watermark passes them. An event with a timestamp behind the current watermark is <b>late</b>.</p>
+</div>
+<figure class="stage" id="a5"></figure>
+<div class="prose">
+<script type="text/x-java" class="snippet">WatermarkStrategy.<Order>forBoundedOutOfOrderness(Duration.ofSeconds(5))
+        .withTimestampAssigner((order, kafkaTs) -> order.ts)
+        .withIdleness(Duration.ofSeconds(30));    // optional: don't let a silent partition stall time
+
+// Common.ordersWithEventTime(...) assigns this right after the source, at parallelism 1
+ctx.timerService().currentWatermark();             // read it inside a ProcessFunction</script>
+<div class="note try"><b>Try it</b>
+<pre><code>mvn -q compile exec:exec -Dmain=learn.flink.Ch05Watermarks</code></pre>
+<p>Send these one at a time to <code>orders</code>:</p>
+<pre><code>{"orderId":"a","customer":"alice","amount":1,"ts":10000}
+{"orderId":"b","customer":"alice","amount":1,"ts":20000}
+{"orderId":"c","customer":"alice","amount":1,"ts":17000}
+{"orderId":"d","customer":"alice","amount":1,"ts":30000}
+{"orderId":"e","customer":"alice","amount":1,"ts":15000}</code></pre>
+<p>Output: <code>event ts=17000 watermark=14999 -&gt; on time</code> and <code>event ts=15000 watermark=24999 -&gt; LATE</code>. The watermark shown is the one in effect before the record arrived.</p></div>
+<div class="note pit"><b>Pitfall: where you assign watermarks matters</b><p>Assign them right after the source. If you assign them after a rebalance, each parallel copy sees only some of the timestamps. The operator downstream takes the <em>minimum</em> watermark of its inputs, so time stalls and windows never fire. This course hit exactly that bug while it was being built.</p></div>
+</div>
+<button class="done-btn" data-done="ch5" aria-pressed="false">Mark chapter done</button>
+</section>
+
+<!-- ============ 6 ============ -->
+<section class="ch" id="ch6" data-title="Windows">
+<div class="ch-head"><div class="ch-num">06</div><div><h2>Windows</h2><div class="sub">Tumbling, sliding, session, and late data</div></div></div>
+<div class="prose">
+<p>A window cuts an endless stream into finite groups you can aggregate. Every window has an end time, and it <b>fires</b> when the watermark passes that end.</p>
+<ul>
+<li><b>Tumbling</b> windows have a fixed size and don't overlap. Each event belongs to exactly one. Example: "sales per 10 seconds".</li>
+<li><b>Sliding</b> windows have a size and a slide. They overlap, so an event can belong to several. Example: "the last 10 s, updated every 5 s".</li>
+<li><b>Session</b> windows are separated by a gap of inactivity. Their size depends on the data. Example: "a user's browsing burst".</li>
+</ul>
+<p>Use <code>aggregate()</code> or <code>reduce()</code> where you can: they keep one small accumulator per window. <code>process()</code> buffers every record but gives you all of them and the window metadata. Combine them to get both benefits. <code>allowedLateness</code> keeps a fired window open to updates for a while, and <code>sideOutputLateData</code> catches anything later than that.</p>
+</div>
+<figure class="stage" id="a6"></figure>
+<div class="prose">
+<script type="text/x-java" class="snippet">Common.ordersWithEventTime(env, "ch06")
+      .keyBy(o -> o.customer)
+      .window(TumblingEventTimeWindows.of(Duration.ofSeconds(10)))
+   // .window(SlidingEventTimeWindows.of(Duration.ofSeconds(10), Duration.ofSeconds(5)))
+   // .window(EventTimeSessionWindows.withGap(Duration.ofSeconds(5)))
+      .allowedLateness(Duration.ofSeconds(5))
+      .sideOutputLateData(LATE)
+      .aggregate(new SumCount(), new Describe());   // incremental sum + window metadata</script>
+<div class="note try"><b>Try it</b>
+<pre><code>mvn -q compile exec:exec -Dmain=learn.flink.Ch06Windows                       # tumbling
+mvn -q compile exec:exec -Dmain=learn.flink.Ch06Windows -Dargs=sliding
+mvn -q compile exec:exec -Dmain=learn.flink.Ch06Windows -Dargs=session</code></pre>
+<pre><code>{"orderId":"1","customer":"alice","amount":10,"ts":1000}
+{"orderId":"2","customer":"alice","amount":20,"ts":4000}
+{"orderId":"3","customer":"bob","amount":5,"ts":8000}
+{"orderId":"4","customer":"alice","amount":30,"ts":12000}
+{"orderId":"5","customer":"alice","amount":1,"ts":30000}
+{"orderId":"6","customer":"alice","amount":99,"ts":2000}</code></pre>
+<p>Tumbling output: <code>[0,10000) alice sum=30.0 count=2</code>, <code>[0,10000) bob sum=5.0 count=1</code>, <code>[10000,20000) alice sum=30.0 count=1</code>, then <code>late&gt; Order{6, alice, 99.0, ts=2000}</code>.</p></div>
+<div class="note pit"><b>Pitfall</b><p>"My windows never fire" almost always means the watermark isn't moving. Typical causes: no new events, an idle partition, or watermarks assigned after a shuffle. Look at the watermark of each operator in the web UI.</p></div>
+</div>
+<button class="done-btn" data-done="ch6" aria-pressed="false">Mark chapter done</button>
+</section>
+
+<!-- ============ 7 ============ -->
+<section class="ch" id="ch7" data-title="Process functions and timers">
+<div class="ch-head"><div class="ch-num">07</div><div><h2>Process functions and timers</h2><div class="sub">KeyedProcessFunction, timers, side outputs</div></div></div>
+<div class="prose">
+<p><code>KeyedProcessFunction</code> is the lowest-level DataStream operator, and windows are built from it. It gives you three tools: keyed <b>state</b>, <b>timers</b>, and <b>side outputs</b>.</p>
+<p>A timer is a callback for the current key at a given time. <code>onTimer()</code> runs when it fires. Processing-time timers follow the wall clock, and event-time timers follow the watermark. Registering the same timestamp twice gives one timer, and timers are checkpointed like state.</p>
+<p>A <b>side output</b> is a second output stream, possibly of a different type, identified by an <code>OutputTag</code>. Use it for "also send this there": errors, big orders, late data.</p>
+</div>
+<figure class="stage" id="a7"></figure>
+<div class="prose">
+<script type="text/x-java" class="snippet">public void processElement(Order o, Context ctx, Collector<String> out) throws Exception {
+    if (o.amount >= 1000) ctx.output(BIG, o);                       // side output
+
+    if (timer.value() != null) ctx.timerService().deleteProcessingTimeTimer(timer.value());
+    long fireAt = ctx.timerService().currentProcessingTime() + 15_000;
+    ctx.timerService().registerProcessingTimeTimer(fireAt);         // per key
+    timer.update(fireAt);
+}
+
+public void onTimer(long ts, OnTimerContext ctx, Collector<String> out) throws Exception {
+    out.collect("ALERT: " + ctx.getCurrentKey() + " inactive for 15s");
+    timer.clear();
+}</script>
+<div class="note try"><b>Try it</b>
+<pre><code>mvn -q compile exec:exec -Dmain=learn.flink.Ch07ProcessFunction</code></pre>
+<pre><code>{"orderId":"o1","customer":"alice","amount":10,"ts":1000}
+{"orderId":"o2","customer":"bob","amount":5000,"ts":2000}</code></pre>
+<p>You'll see <code>big-order&gt; Order{o2, bob, 5000.0 …}</code> immediately, then <code>ALERT: alice inactive for 15s</code> about 15 seconds later. Send another order for alice before then, and her alert moves.</p></div>
+<div class="note pit"><b>Pitfall</b><p>Every registered timer is state. If you register a timer per event and never delete the old one, timers pile up. Keep the timestamp in state and delete the old timer, as the code does.</p></div>
+</div>
+<button class="done-btn" data-done="ch7" aria-pressed="false">Mark chapter done</button>
+</section>
+
+<!-- ============ 8 ============ -->
+<section class="ch" id="ch8" data-title="Checkpoints and exactly-once">
+<div class="ch-head"><div class="ch-num">08</div><div><h2>Checkpoints and exactly-once</h2><div class="sub">Barriers, snapshots, restarts, savepoints</div></div></div>
+<div class="prose">
+<p>A <b>checkpoint</b> is a consistent snapshot of the whole job: every operator's state plus the source offsets, all taken at the same logical point in the stream.</p>
+<p>Flink does this without stopping the job. The JobManager asks the sources to inject a <b>barrier</b> into the stream. The barrier flows with the records, and when it reaches an operator, that operator snapshots its state and passes the barrier on. When every operator has acknowledged, the checkpoint is complete.</p>
+<p>On failure, Flink restarts according to the <b>restart strategy</b>, reloads all state from the last completed checkpoint, and rewinds the sources. State is then <b>exactly-once</b>. For output to be exactly-once too, the sink must take part: <code>KafkaSink</code> with <code>EXACTLY_ONCE</code> writes inside a Kafka transaction and commits it only when the checkpoint completes.</p>
+<p>A <b>savepoint</b> is a checkpoint you trigger yourself, kept for upgrades, migrations and rescaling.</p>
+</div>
+<figure class="stage" id="a8"></figure>
+<div class="prose">
+<script type="text/x-java" class="snippet">env.configure(Configuration.fromMap(Map.of(
+        "restart-strategy.type", "fixed-delay",
+        "restart-strategy.fixed-delay.attempts", "3",
+        "restart-strategy.fixed-delay.delay", "2 s",
+        "execution.checkpointing.externalized-checkpoint-retention", "RETAIN_ON_CANCELLATION")));
+env.enableCheckpointing(5_000);                           // exactly-once mode is the default
+
+KafkaSink.<String>builder()
+        .setDeliveryGuarantee(DeliveryGuarantee.EXACTLY_ONCE)
+        .setTransactionalIdPrefix("learn-flink-totals")    // required for EXACTLY_ONCE
+        .setProperty("transaction.timeout.ms", "600000")   // must be below the broker's 15 min limit
+        ...</script>
+<div class="note try"><b>Try it: crash and recover</b>
+<pre><code>mvn -q compile exec:exec -Dmain=learn.flink.Ch08Checkpointing</code></pre>
+<pre><code>{"orderId":"o1","customer":"alice","amount":10,"ts":1000}
+{"orderId":"o2","customer":"alice","amount":10,"ts":2000}
+   (wait more than 5 s so a checkpoint completes)
+{"orderId":"x","customer":"crash","amount":0,"ts":3000}
+{"orderId":"o3","customer":"alice","amount":10,"ts":4000}</code></pre>
+<p>You'll see the "Boom!" exception, a restart, and then <code>alice total=30.0</code>: the state was restored. Consume <code>totals</code> with isolation level <code>read_committed</code> and every total appears exactly once.</p>
+<p><b>On Docker</b>, kill a worker while the job runs and watch it recover in the UI:</p>
+<pre><code>docker compose kill taskmanager      # or: docker kill flink-learning-taskmanager-1
+docker compose up -d taskmanager     # bring it back</code></pre>
+<p><b>Savepoint and resume:</b></p>
+<pre><code>docker compose exec jobmanager flink stop --savepointPath file:///tmp/flink-checkpoints/sp &lt;jobId&gt;
+docker compose exec jobmanager flink run -d -s file:///tmp/flink-checkpoints/sp/savepoint-xxxx \
+    -c learn.flink.Ch08Checkpointing /opt/jobs/flink-learning.jar</code></pre></div>
+<div class="note pit"><b>Pitfall</b><p>Exactly-once output is visible only to consumers that read with <code>isolation.level=read_committed</code>, and only after each checkpoint. A long checkpoint interval means high output latency.</p></div>
+</div>
+<button class="done-btn" data-done="ch8" aria-pressed="false">Mark chapter done</button>
+</section>
+
+<!-- ============ 9 ============ -->
+<section class="ch" id="ch9" data-title="Joining streams">
+<div class="ch-head"><div class="ch-num">09</div><div><h2>Joining streams</h2><div class="sub">union, interval join, connect and broadcast state</div></div></div>
+<div class="prose">
+<ul>
+<li><b>union</b> merges streams of the same type into one. There is no matching, just one stream.</li>
+<li>An <b>interval join</b> matches records from two keyed streams whose timestamps are close together: "a payment within 10 s after the order". Flink keeps each side only until the watermark passes the interval, so state stays bounded.</li>
+<li><b>connect</b> joins two streams of different types into one operator that can share state. It is the tool for custom joins and enrichment.</li>
+<li><b>Broadcast state</b> is a special <code>connect</code>: a small stream such as rules or thresholds is copied to <em>every</em> parallel subtask, and the big stream is checked against it. You can change behaviour without restarting the job.</li>
+</ul>
+</div>
+<figure class="stage" id="a9"></figure>
+<div class="prose">
+<script type="text/x-java" class="snippet">orders.keyBy(o -> o.orderId)
+      .intervalJoin(payments.keyBy(p -> p.orderId))
+      .between(Duration.ZERO, Duration.ofSeconds(10))       // payment.ts in [order.ts, order.ts + 10 s]
+      .process(new ProcessJoinFunction<Order, Payment, String>() { ... });
+
+BroadcastStream<Double> rules = thresholdStream.broadcast(RULES);
+orders.keyBy(o -> o.customer).connect(rules)
+      .process(new KeyedBroadcastProcessFunction<String, Order, Double, String>() {
+          processElement(...)          -> ctx.getBroadcastState(RULES).get("limit")   // read-only here
+          processBroadcastElement(...) -> ctx.getBroadcastState(RULES).put("limit", v)
+      });</script>
+<div class="note try"><b>Try it: interval join</b>
+<pre><code>mvn -q compile exec:exec -Dmain=learn.flink.Ch09Joins</code></pre>
+<pre><code>orders:   {"orderId":"o1","customer":"alice","amount":42,"ts":1000}
+payments: {"orderId":"o1","method":"card","ts":5000}
+orders:   {"orderId":"o2","customer":"bob","amount":7,"ts":2000}
+payments: {"orderId":"o2","method":"cash","ts":30000}</code></pre>
+<p>Expected: <code>PAID o1 alice 42.0 by card after 4000 ms</code>. There is no match for o2, because 28 s is outside the interval.</p>
+<p><b>Broadcast:</b> run <code>learn.flink.Ch09Broadcast</code>, send <code>100</code> to topic <code>threshold</code>, then an order with amount 150. It is FLAGGED. Send <code>500</code> and the same order is ok.</p></div>
+<div class="note pit"><b>Pitfall</b><p>An interval join needs event time on <em>both</em> inputs, and the result waits for the slower watermark. If you only send orders, nothing ever leaves the join's state.</p></div>
+</div>
+<button class="done-btn" data-done="ch9" aria-pressed="false">Mark chapter done</button>
+</section>
+
+<!-- ============ 10 ============ -->
+<section class="ch" id="ch10" data-title="Flink SQL">
+<div class="ch-head"><div class="ch-num">10</div><div><h2>Flink SQL</h2><div class="sub">Tables over streams, the same engine underneath</div></div></div>
+<div class="prose">
+<p>The Table API and SQL describe <em>what</em> you want, and the planner builds the dataflow. A <code>CREATE TABLE ... WITH ('connector'='kafka')</code> statement declares a source: its schema, its event-time column, and its watermark. Window table functions such as <code>TUMBLE</code>, <code>HOP</code> and <code>SESSION</code> replace the window API.</p>
+<p>A streaming query produces a <b>changelog</b>. Rows can be inserted (<code>+I</code>), and for non-windowed aggregates, also updated (<code>-U</code>/<code>+U</code>) as new data arrives. Windowed aggregates only emit final rows when the window closes.</p>
+</div>
+<figure class="stage" id="a10"></figure>
+<div class="prose">
+<script type="text/x-java" class="snippet">TableEnvironment t = TableEnvironment.create(EnvironmentSettings.inStreamingMode());
+
+t.executeSql("""
+    CREATE TABLE orders (
+      orderId STRING, customer STRING, amount DOUBLE, ts BIGINT,
+      et AS TO_TIMESTAMP_LTZ(ts, 3),
+      WATERMARK FOR et AS et - INTERVAL '5' SECOND
+    ) WITH ('connector' = 'kafka', 'topic' = 'orders', 'format' = 'json', ...)""");
+
+t.executeSql("""
+    INSERT INTO window_totals
+    SELECT window_start, window_end, customer, SUM(amount), COUNT(*)
+    FROM TABLE(TUMBLE(TABLE orders, DESCRIPTOR(et), INTERVAL '10' SECOND))
+    GROUP BY window_start, window_end, customer""");</script>
+<div class="note try"><b>Try it</b>
+<pre><code>mvn -q compile exec:exec -Dmain=learn.flink.Ch10Sql</code></pre>
+<p>Send the Chapter 6 messages. You'll get the same answer, written in SQL: <code>+I[1970-01-01T00:00, 1970-01-01T00:00:10, alice, 30.0, 2]</code>. The program also prints the optimizer's plan. Read it, and you'll recognise the operators from earlier chapters.</p></div>
+<div class="note pit"><b>Pitfall</b><p>Some words are reserved in Flink SQL (<code>out</code>, <code>value</code>, <code>timestamp</code>, <code>user</code>, …). Quote them with backticks or pick another name. This course's first draft named a table <code>out</code> and failed to parse.</p></div>
+</div>
+<button class="done-btn" data-done="ch10" aria-pressed="false">Mark chapter done</button>
+</section>
+
+<!-- ============ 11 ============ -->
+<section class="ch" id="ch11" data-title="What's new in Flink 2">
+<div class="ch-head"><div class="ch-num">11</div><div><h2>What's new in Flink 2</h2><div class="sub">Disaggregated state, and what was removed</div></div></div>
+<div class="prose">
+<p>Flink 2.0 (2025) was the first major release in nine years. Code in this course is Flink-2 only, and these are the changes you will notice:</p>
+<table>
+<tr><th>Gone</th><th>Use instead</th></tr>
+<tr><td>DataSet API (batch)</td><td>DataStream or Table/SQL in batch mode</td></tr>
+<tr><td><code>SourceFunction</code> / <code>SinkFunction</code></td><td><code>Source</code> / <code>Sink</code> (<code>KafkaSource</code>, <code>KafkaSink</code>, <code>fromData</code>)</td></tr>
+<tr><td>Scala DataStream API</td><td>Java API (from Scala, too)</td></tr>
+<tr><td><code>open(Configuration)</code></td><td><code>open(OpenContext)</code></td></tr>
+<tr><td><code>Time.seconds(5)</code></td><td><code>Duration.ofSeconds(5)</code></td></tr>
+<tr><td><code>flink-conf.yaml</code></td><td><code>config.yaml</code> (standard YAML)</td></tr>
+</table>
+<p>The headline feature is <b>disaggregated state</b> with the new <b>ForSt</b> state backend. RocksDB keeps state on the TaskManager's local disk. ForSt keeps the primary copy in a distributed file system such as S3 or HDFS, and uses local disk only as a cache. That suits containers and Kubernetes, where local disks are small and pods come and go. It comes with an <b>asynchronous state API</b>, so an operator can keep working on other keys while a remote read is in flight.</p>
+<p>Also worth knowing: <b>materialized tables</b> (declare a query and a freshness, and Flink keeps the table up to date) and the experimental <b>DataStream V2</b> API.</p>
+</div>
+<figure class="stage" id="a11"></figure>
+<div class="prose">
+<script type="text/x-java" class="snippet">env.configure(Configuration.fromMap(Map.of(
+        "state.backend.type", "forst",
+        "state.backend.forst.primary-dir", "file:///tmp/flink-checkpoints/forst")));   // s3://... in production
+env.enableCheckpointing(5_000);
+// the same RunningTotal from Chapter 4 runs unchanged on ForSt</script>
+<div class="note try"><b>Try it</b>
+<pre><code>mvn -q compile exec:exec -Dmain=learn.flink.Ch11ForStState</code></pre>
+<p>Send the Chapter 4 messages. The results are the same, but now look at <code>/tmp/flink-checkpoints/forst</code> locally, or <code>./checkpoints/forst</code> when the job runs on Docker. The state's primary files are there, not inside the TaskManager.</p></div>
+<div class="note pit"><b>Pitfall</b><p>Remote state trades latency for elasticity. Each cache miss is a remote read, which is why the async state API exists. Benchmark with your own access pattern before you switch a large job.</p></div>
+</div>
+<button class="done-btn" data-done="ch11" aria-pressed="false">Mark chapter done</button>
+</section>
+
+<footer>
+<p>Built for learning with Apache Flink 2.3.1 and Kafka 3.9. Source code for every chapter is in <code>src/main/java/learn/flink</code> of the companion project. Apache Flink and Apache Kafka are trademarks of the Apache Software Foundation.</p>
+</footer>
+</main>
+</div>
+
+<script>
+/* ---------- code snippets ---------- */
+document.querySelectorAll('script.snippet').forEach(s => {
+  const esc = s.textContent.replace(/^\n/, '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const html = esc.split('\n').map(l => l.replace(/(\s|^)(\/\/.*)$/, '$1<span class="c">$2</span>')).join('\n');
+  const pre = document.createElement('pre'); pre.innerHTML = '<code>' + html + '</code>';
+  s.replaceWith(pre);
+});
+
+/* ---------- table of contents + progress ---------- */
+const sections = [...document.querySelectorAll('section.ch')];
+const tocList = document.getElementById('tocList');
+const KEY = 'flink-course-done';
+const store = { get() { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { return []; } },
+                set(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch {} } };  // private mode: progress just isn't saved
+const done = new Set(store.get());
+sections.forEach((s, i) => {
+  const li = document.createElement('li');
+  li.innerHTML = `<a href="#${s.id}"><span class="n">${String(i).padStart(2,'0')}</span><span>${s.dataset.title}</span><span class="chk" aria-hidden="true"></span></a>`;
+  tocList.appendChild(li);
+});
+function renderDone() {
+  sections.forEach(s => {
+    const a = tocList.querySelector(`a[href="#${s.id}"]`), on = done.has(s.id);
+    a.querySelector('.chk').textContent = on ? '✓' : '';
+    a.setAttribute('aria-label', s.dataset.title + (on ? ', done' : ''));
+    const b = s.querySelector('.done-btn');
+    b.setAttribute('aria-pressed', on); b.textContent = on ? 'Done ✓ (click to undo)' : 'Mark chapter done';
+  });
+  document.getElementById('progText').textContent = `${done.size} of ${sections.length} chapters done`;
+  document.getElementById('progBar').style.width = (100 * done.size / sections.length) + '%';
+}
+document.querySelectorAll('.done-btn').forEach(b => b.onclick = () => {
+  const id = b.dataset.done; done.has(id) ? done.delete(id) : done.add(id);
+  store.set([...done]); renderDone();
+});
+renderDone();
+const io = new IntersectionObserver(es => es.forEach(e => {
+  if (!e.isIntersecting) return;
+  tocList.querySelectorAll('a').forEach(a => a.setAttribute('aria-current', a.getAttribute('href') === '#' + e.target.id));
+}), { rootMargin: '-40% 0px -55% 0px' });
+sections.forEach(s => io.observe(s));
+
+/* ---------- tiny SVG animation kit ---------- */
+const NS = 'http://www.w3.org/2000/svg';
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const BLUE = '#1446FF', ORANGE = '#FF6A00';
+function E(p, tag, a = {}, txt) { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (txt != null) e.textContent = txt; p.appendChild(e); return e; }
+function T(p, x, y, s, cls = 't', anchor = 'middle') { return E(p, 'text', { x, y, class: cls, 'text-anchor': anchor }, s); }
+function Box(p, x, y, w, h, label, cls = 'box', ly) { const g = E(p, 'g'); g.r = E(g, 'rect', { x, y, width: w, height: h, class: cls }); if (label) g.t = T(g, x + w / 2, ly ?? y + h / 2 + 6, label, 't'); return g; }
+function at(g, x, y) { g.style.transform = `translate(${x}px,${y}px)`; return g; }
+function G(p, x = 0, y = 0) { return at(E(p, 'g', { class: 'mv' }), x, y); }
+function Pill(p, x, y, label, cls = '', w) { const g = G(p, x, y); g.setAttribute('class', 'mv pill ' + cls); w = w || Math.max(36, label.length * 8 + 22); E(g, 'rect', { x: -w / 2, y: -14, width: w, height: 28, rx: 14 }); g.t = T(g, 0, 5, label, ''); return g; }
+function relabel(g, s, cls) { g.t.textContent = s; if (cls != null) g.setAttribute('class', 'mv pill ' + cls); }
+function fadeIn(g) { g.style.opacity = 0; requestAnimationFrame(() => requestAnimationFrame(() => { if (!g.dataset.gone) g.style.opacity = 1; })); return g; }
+function gone(g) { g.dataset.gone = 1; g.style.opacity = 0; }
+function Arrow(p, x1, y1, x2, y2, cls = 'ln') { const g = E(p, 'g'); E(g, 'line', { x1, y1, x2, y2, class: cls }); const a = Math.atan2(y2 - y1, x2 - x1), s = 11; E(g, 'polygon', { class: 'ah', points: `${x2},${y2} ${x2 - s * Math.cos(a - .42)},${y2 - s * Math.sin(a - .42)} ${x2 - s * Math.cos(a + .42)},${y2 - s * Math.sin(a + .42)}` }); return g; }
+function Axis(p, X, y, from, to, every) { E(p, 'line', { x1: X(from), y1: y, x2: X(to), y2: y, class: 'ln' }); for (let s = from; s <= to; s += every) { E(p, 'line', { x1: X(s), y1: y, x2: X(s), y2: y + 7, class: 'ln thin' }); T(p, X(s), y + 22, s + 's', 'tiny'); } }
+
+function stage(id, intro, legend, build) {
+  const fig = document.getElementById(id);
+  fig.innerHTML = `<svg viewBox="0 0 680 280" role="img" aria-label="Animation: ${fig.closest('section').dataset.title}"></svg>
+    <div class="ctrl"><button class="primary" aria-pressed="false">Play</button><button>Step</button><button>Reset</button><span class="cnt"></span></div>
+    <p class="cap" aria-live="polite"></p>` + (legend ? `<div class="legend">${legend}</div>` : '');
+  const svg = fig.querySelector('svg'), cap = fig.querySelector('.cap'), cnt = fig.querySelector('.cnt');
+  const [bPlay, bStep, bReset] = fig.querySelectorAll('button');
+  let steps = [], i = 0, timer = null, pending = [];
+  const later = (fn, ms) => { const job = { fn }; job.id = setTimeout(() => { pending = pending.filter(j => j !== job); fn(); }, REDUCED ? 0 : ms); pending.push(job); };
+  // finish the previous step's delayed moves at once, so fast Step clicks never interleave two steps
+  const flush = () => { while (pending.length) { const j = pending.shift(); clearTimeout(j.id); j.fn(); } };
+  const upd = () => { cnt.textContent = `Step ${i} of ${steps.length}`; bStep.disabled = i >= steps.length; };
+  const pause = () => { clearInterval(timer); timer = null; bPlay.textContent = 'Play'; bPlay.setAttribute('aria-pressed', 'false'); };
+  const reset = () => { pause(); pending.forEach(j => clearTimeout(j.id)); pending = []; svg.replaceChildren(); steps = build(svg, later); i = 0; cap.textContent = intro; upd(); };
+  const step = () => { if (i >= steps.length) return pause(); flush(); const [say, fn] = steps[i++]; fn(); cap.textContent = say; upd(); if (i >= steps.length) pause(); };
+  const play = () => { if (i >= steps.length) reset(); step(); timer = setInterval(step, 5200); bPlay.textContent = 'Pause'; bPlay.setAttribute('aria-pressed', 'true'); };
+  bPlay.onclick = () => timer ? pause() : play();
+  bStep.onclick = () => { pause(); step(); };
+  bReset.onclick = reset;
+  reset();
+}
+const LEG = {
+  a: `<span style="--sw:${BLUE}">alice</span>`, b: `<span style="--sw:${ORANGE}">bob</span>`,
+  late: `<span style="--sw:#D7001E">late or failed</span>`, y: `<span style="--sw:#FFE500">barrier or highlight</span>`, ok: `<span style="--sw:#00873C">committed or complete</span>`
+};
+
+/* ---------- 1: architecture ---------- */
+stage('a1', 'Follow a job from your main() method to tasks running in slots.', '', (s, later) => {
+  Box(s, 20, 14, 170, 56, 'your main()');
+  Box(s, 255, 14, 170, 56, 'JobManager', 'box strong');
+  Box(s, 20, 136, 310, 132, ''); T(s, 34, 158, 'TaskManager 1', 'small', 'start');
+  Box(s, 350, 136, 310, 132, ''); T(s, 364, 158, 'TaskManager 2', 'small', 'start');
+  const slots = [[34, 170], [182, 170], [364, 170], [512, 170]];
+  slots.forEach(([x, y]) => { Box(s, x, y, 134, 86, '', 'slot'); T(s, x + 67, y + 80, 'slot', 'tiny muted'); });
+  const graph = G(s, 30, 84); graph.style.opacity = 0;
+  [['src', 0], ['map', 56], ['sink', 112]].forEach(([l, x]) => { E(graph, 'rect', { x, y: 0, width: 44, height: 26, class: 'box' }); T(graph, x + 22, 18, l, 'tiny'); });
+  E(graph, 'line', { x1: 44, y1: 13, x2: 56, y2: 13, class: 'ln thin' }); E(graph, 'line', { x1: 100, y1: 13, x2: 112, y2: 13, class: 'ln thin' });
+  let p1, p2;
+  return [
+    ['Your main() does not process data. It builds a graph: source, then map, then sink.', () => fadeIn(graph)],
+    ['env.execute() sends that graph to the JobManager, the coordinator of the cluster.', () => at(graph, 265, 84)],
+    ['With parallelism 2, the JobManager plans two copies of the pipeline. src, map and sink are chained, so each copy is a single task.', () => {
+      gone(graph); p1 = fadeIn(Pill(s, 340, 92, 'pipeline 1', 'inv', 116)); p2 = fadeIn(Pill(s, 340, 120, 'pipeline 2', 'inv', 116)); }],
+    ['Each copy is deployed into a free slot. A slot is a fixed slice of a TaskManager\'s memory. Two TaskManagers × 2 slots = 4 slots in total.', () => { at(p1, 101, 196); at(p2, 431, 196); }],
+    ['Records now flow inside the TaskManagers. The JobManager only coordinates: scheduling, checkpoints, failure recovery.', () => {
+      [101, 431].forEach((cx, k) => [0, 1, 2].forEach(j => {
+        const d = G(s, cx - 52, 230); E(d, 'circle', { r: 7, fill: (j + k) % 2 ? ORANGE : BLUE, stroke: '#000', 'stroke-width': 2 });
+        later(() => at(d, cx + 52, 230), 150 + j * 900); later(() => gone(d), 1200 + j * 900);
+      }));
+    }],
+    ['Locally (mvn exec:exec), a MiniCluster runs all of these boxes inside ONE JVM. On Docker they are separate processes, as in production.', () => {
+      fadeIn(E(s, 'rect', { x: 8, y: 6, width: 664, height: 268, fill: 'none', stroke: BLUE, 'stroke-width': 4, 'stroke-dasharray': '12 8' }));
+      fadeIn(T(s, 662, 106, 'MiniCluster = one JVM', 't', 'end')).style.fill = BLUE;
+    }],
+  ];
+});
+
+/* ---------- 2: transformations ---------- */
+stage('a2', 'One line of text travels through flatMap, filter, map and a keyed sum.', '', (s, later) => {
+  const st = [['source', 15], ['flatMap', 145], ['filter', 275], ['map', 405], ['keyBy + sum', 535]];
+  st.forEach(([l, x]) => { Box(s, x, 70, 120, 140, ''); T(s, x + 60, 58, l, 't'); });
+  for (let k = 0; k < 4; k++) Arrow(s, 135 + k * 130, 140, 145 + k * 130, 140, 'ln thin');
+  const counts = T(s, 595, 236, '', 'mono');
+  let line, w = [];
+  return [
+    ['A line of text arrives from the Kafka topic "words".', () => { line = fadeIn(Pill(s, 75, 140, 'the fox is', '', 106)); }],
+    ['flatMap: one input, any number of outputs. The line becomes three words.', () => {
+      gone(line); w = ['the', 'fox', 'is'].map((x, k) => { const p = Pill(s, 75, 140, x); later(() => at(p, 205, 100 + k * 40), 30); return p; });
+    }],
+    ['filter: keep it or drop it. "is" has only 2 letters, so it is dropped.', () => {
+      at(w[0], 335, 100); at(w[1], 335, 140); at(w[2], 335, 180);
+      later(() => relabel(w[2], 'is', 'late'), 900); later(() => { at(w[2], 335, 230); gone(w[2]); }, 1600);
+    }],
+    ['map: exactly one output per input. Each word becomes (word, 1).', () => {
+      at(w[0], 465, 100); at(w[1], 465, 140); later(() => { relabel(w[0], '(the,1)'); relabel(w[1], '(fox,1)'); }, 900);
+    }],
+    ['keyBy sends every "the" to the same subtask, and sum keeps a running count per word in state.', () => {
+      at(w[0], 595, 120); at(w[1], 595, 160); later(() => { gone(w[0]); gone(w[1]); counts.textContent = 'the=1  fox=1'; }, 1000);
+    }],
+    ['Chaining: source, flatMap, filter and map have the same parallelism and no shuffle, so Flink fuses them into ONE task. keyBy needs a network shuffle, so the chain ends there.', () => {
+      fadeIn(E(s, 'rect', { x: 6, y: 30, width: 528, height: 190, fill: 'none', stroke: BLUE, 'stroke-width': 4, 'stroke-dasharray': '12 8' }));
+      fadeIn(T(s, 270, 244, 'one chained task', 't')).style.fill = BLUE;
+      fadeIn(E(s, 'rect', { x: 524, y: 128, width: 22, height: 24, fill: '#FFE500', stroke: '#000', 'stroke-width': 2 }));
+      fadeIn(T(s, 535, 272, 'shuffle', 'tiny'));
+    }],
+  ];
+});
+
+/* ---------- 3: kafka ---------- */
+stage('a3', 'Watch offsets move as Flink reads, writes and checkpoints.', LEG.a + LEG.ok, (s, later) => {
+  T(s, 60, 22, 'topic orders, partition 0', 'small', 'start');
+  const cells = []; for (let k = 0; k < 7; k++) { Box(s, 60 + k * 56, 30, 52, 40, ''); T(s, 66 + k * 56, 44, k, 'tiny muted', 'start'); cells.push(86 + k * 56); }
+  for (let k = 0; k < 4; k++) E(s, 'rect', { x: cells[k] - 10, y: 46, width: 20, height: 16, fill: '#9A9A9A', stroke: '#000', 'stroke-width': 1.5 });
+  const ptr = G(s, cells[4], 84); E(ptr, 'polygon', { points: '0,-8 -9,6 9,6', fill: '#000' }); T(ptr, 0, 22, 'read here', 'tiny');
+  const comm = T(s, 470, 46, 'Kafka committed offset: 4', 'small', 'start');
+  [['source', 60], ['enrich', 260], ['sink', 460]].forEach(([l, x]) => Box(s, x, 126, 120, 48, l));
+  Arrow(s, 180, 150, 258, 150, 'ln thin'); Arrow(s, 380, 150, 458, 150, 'ln thin');
+  const offState = T(s, 120, 194, '', 'tiny', 'middle');
+  T(s, 60, 214, 'topic orders-enriched', 'small', 'start');
+  for (let k = 0; k < 5; k++) Box(s, 60 + k * 56, 222, 52, 40, '');
+  let m;
+  return [
+    ['Kafka stores messages in a partition, numbered by offset. The source started at "latest", so offsets 0 to 3 are skipped. A new message lands at offset 4.', () => { m = fadeIn(Pill(s, cells[4], 54, 'o1', 'k-a', 40)); }],
+    ['The source reads offset 4 and records "next = 5" in its OWN state, not only in Kafka.', () => { at(m, 120, 150); at(ptr, cells[5], 84); later(() => offState.textContent = 'state: next offset 5', 700); }],
+    ['enrich is a map: it adds tier = small or big.', () => { at(m, 320, 150); later(() => relabel(m, 'o1 small', 'k-a'), 800); }],
+    ['The sink writes the result to the topic orders-enriched.', () => { at(m, 86, 242); }],
+    ['On every checkpoint, Flink saves "next offset 5" with the rest of the job\'s state, then commits it back to Kafka so monitoring tools can see the lag.', () => {
+      comm.textContent = 'Kafka committed offset: 5'; comm.style.fill = '#00873C'; offState.style.fill = '#00873C';
+    }],
+    ['After a crash, Flink resumes from the offset in its checkpoint, not from Kafka\'s committed offset. Input and state always rewind together.', () => {
+      fadeIn(E(s, 'rect', { x: 52, y: 182, width: 136, height: 20, fill: 'none', stroke: '#00873C', 'stroke-width': 3 }));
+    }],
+  ];
+});
+
+/* ---------- 4: keyed state ---------- */
+stage('a4', 'keyBy routes each customer to one subtask, and that subtask owns the customer\'s state.', LEG.a + LEG.b, (s, later) => {
+  Box(s, 20, 112, 110, 56, 'orders');
+  const d = E(s, 'polygon', { points: '240,100 290,140 240,180 190,140', class: 'box' }); T(s, 240, 146, 'hash', 'small');
+  Arrow(s, 130, 140, 188, 140, 'ln thin'); Arrow(s, 290, 140, 398, 75, 'ln thin'); Arrow(s, 290, 140, 398, 205, 'ln thin');
+  Box(s, 400, 20, 260, 110, ''); T(s, 414, 42, 'subtask 1', 'small', 'start');
+  Box(s, 400, 150, 260, 110, ''); T(s, 414, 172, 'subtask 2', 'small', 'start');
+  T(s, 414, 64, 'state:', 'tiny muted', 'start'); T(s, 414, 194, 'state:', 'tiny muted', 'start');
+  const bobRow = T(s, 414, 104, '', 'mono', 'start'), aliceRow = T(s, 414, 234, '', 'mono', 'start');
+  const send = (label, cls, y, after) => { const p = fadeIn(Pill(s, 75, 140, label, cls)); later(() => at(p, 240, 140), 300); later(() => at(p, 600, y), 1300); later(() => { gone(p); after(); }, 2300); };
+  return [
+    ['alice orders 10.', () => fadeIn(Pill(s, 75, 140, 'alice 10', 'k-a'))],
+    ['keyBy hashes "alice". The same key always hashes to the same subtask: subtask 2. Its state for alice is now 10.', () => {
+      s.querySelectorAll('.pill').forEach(gone); send('alice 10', 'k-a', 210, () => aliceRow.textContent = 'alice → total 10');
+    }],
+    ['bob orders 5. A different key lands on subtask 1, which keeps its own state.', () => send('bob 5', 'k-b', 80, () => bobRow.textContent = 'bob → total 5')],
+    ['alice orders 20. Same key, same subtask, same state, so her total becomes 30. The function only wrote total.value() + amount: Flink chose alice\'s copy.', () => send('alice 20', 'k-a', 210, () => { aliceRow.textContent = 'alice → total 30'; aliceRow.style.fill = BLUE; })],
+    ['State lives on the subtask (fast, local) and is included in every checkpoint. With a TTL, idle keys expire: bob has not ordered for an hour, so his entry is removed.', () => {
+      bobRow.style.opacity = .3; later(() => bobRow.textContent = 'bob → (expired by TTL)', 600);
+    }],
+  ];
+});
+
+/* ---------- 5: watermarks ---------- */
+stage('a5', 'Events arrive out of order. Watch the watermark trail the largest timestamp by 5 s.', LEG.a + LEG.late, (s, later) => {
+  const X = t => 40 + t * 16; Axis(s, X, 226, 0, 35, 5); T(s, 40, 268, 'event time', 'tiny muted', 'start');
+  const info = T(s, 640, 28, 'max seen: none  •  watermark: none', 'small', 'end');
+  const wm = G(s, X(0), 0); E(wm, 'line', { x1: 0, y1: 44, x2: 0, y2: 230, class: 'ln dash', stroke: '#000' }); const wl = T(wm, 4, 58, 'watermark', 'tiny', 'start'); wm.style.opacity = 0;
+  let max = 0, n = 0;
+  const ev = (ts, late) => {
+    n++; max = Math.max(max, ts); const w = max - 5;
+    const p = fadeIn(Pill(s, X(ts), 80, `#${n} ${ts}s`, late ? 'late' : 'k-a', 70));
+    later(() => at(p, X(ts), 196 - (n % 2) * 36), 250);
+    if (!late) later(() => { wm.style.opacity = 1; at(wm, X(w), 0); info.textContent = `max seen: ${max}s  •  watermark: ${w}s`; }, 1100);
+  };
+  return [
+    ['Event #1 happened at 10s. Max seen = 10s, so watermark = 10 − 5 = 5s: "nothing older than 5s should still be coming".', () => ev(10)],
+    ['Event #2 at 20s. The watermark jumps to 15s.', () => ev(20)],
+    ['Event #3 at 17s arrives AFTER the 20s event, so it is out of order. But 17s is still ahead of the watermark (15s): it is on time. The 5s bound gave it room.', () => ev(17)],
+    ['Event #4 at 30s moves the watermark to 25s. Flink now treats everything up to 25s as complete, so windows ending before 25s can fire.', () => ev(30)],
+    ['Event #5 at 15s arrives. 15s is behind the watermark (25s): it is LATE. Windows ignore it unless you allow lateness or send it to a side output.', () => ev(15, true)],
+    ['Watermarks only move when new events arrive. A silent partition holds them back, and withIdleness() lets Flink skip it.', () => { wl.textContent = 'watermark (waits for new events)'; }],
+  ];
+});
+
+/* ---------- 6: windows ---------- */
+stage('a6', 'The same four events, cut three ways. Then the watermark decides which windows fire.', LEG.a + LEG.late, (s, later) => {
+  const X = t => 120 + t * 14; Axis(s, X, 224, 0, 38, 5);
+  T(s, 12, 48, 'tumbling', 'small', 'start'); T(s, 12, 104, 'sliding', 'small', 'start'); T(s, 12, 166, 'session', 'small', 'start');
+  const W = (t0, t1, y, h, n) => { const g = E(s, 'g'); g.style.opacity = 0; const r = E(g, 'rect', { x: X(t0) + 1, y, width: (t1 - t0) * 14 - 2, height: h, class: 'win' }); T(g, X(t0) + (t1 - t0) * 7, y + h / 2 + 5, n, 'tiny'); g.end = t1; return g; };
+  const tumb = [[0, 10, '2'], [10, 20, '1'], [20, 30, '0'], [30, 38, '1']].map(([a, b, n]) => W(a, b, 32, 28, n));
+  const slid = [[0, 10, '2'], [5, 15, '1'], [10, 20, '1'], [15, 25, '0'], [20, 30, '0'], [25, 35, '1'], [30, 38, '1']].map(([a, b, n], k) => W(a, b, k % 2 ? 104 : 80, 20, n));
+  const sess = [[1, 9, '2'], [12, 17, '1'], [30, 35, '1']].map(([a, b, n]) => W(a, b, 152, 28, n));
+  const show = arr => arr.forEach((g, k) => later(() => g.style.opacity = 1, k * 180));
+  return [
+    ['alice orders at 1s, 4s, 12s and 30s (event time).', () => [1, 4, 12, 30].forEach(t => fadeIn(Pill(s, X(t), 204, '', 'k-a', 18)))],
+    ['Tumbling, 10s: fixed buckets that never overlap. Each event belongs to exactly one window. The numbers are counts.', () => show(tumb)],
+    ['Sliding, 10s every 5s: windows overlap, so one event is counted in two windows.', () => show(slid)],
+    ['Session, gap 5s: a window keeps growing while events keep coming and closes after 5s of silence. 1s and 4s share a session, while 12s and 30s each get their own.', () => show(sess)],
+    ['A window fires when the watermark passes its end. An event at 30s pushes the watermark to 25s, so every window ending at or before 25s emits its result.', () => {
+      const wm = fadeIn(G(s, X(25), 0)); E(wm, 'line', { x1: 0, y1: 18, x2: 0, y2: 226, class: 'ln dash' }); T(wm, 5, 18, 'watermark 25s', 'tiny', 'start');
+      [...tumb, ...slid, ...sess].forEach((g, k) => { if (g.end <= 25) later(() => g.querySelector('rect').classList.add('fired'), 600 + k * 90); });
+    }],
+    ['Now an order stamped 2s shows up. Window [0,10) closed at 10s, and with 5s of allowed lateness it stayed open until the watermark reached 15s. 2s is too late, so the order goes to the late side output.', () => {
+      const p = fadeIn(Pill(s, X(2), 204, 'late 2s', 'late', 66)); later(() => at(p, X(2) + 60, 262), 700);
+    }],
+  ];
+});
+
+/* ---------- 7: timers ---------- */
+stage('a7', 'A timer per customer: if no order arrives for 15 s, onTimer() fires an alert.', LEG.a + LEG.b + LEG.late, (s, later) => {
+  const X = t => 110 + t * 13; Axis(s, X, 236, 0, 40, 5); T(s, 12, 270, 'processing time', 'tiny muted', 'start');
+  T(s, 12, 60, 'big-orders', 'small', 'start'); T(s, 12, 124, 'alice', 'small', 'start'); T(s, 12, 184, 'bob', 'small', 'start');
+  E(s, 'line', { x1: 110, y1: 60, x2: 640, y2: 60, class: 'ln thin dash' });
+  const now = G(s, X(0), 0); E(now, 'line', { x1: 0, y1: 80, x2: 0, y2: 236, stroke: '#1446FF', 'stroke-width': 3 }); T(now, 0, 76, 'now', 'tiny');
+  const Clock = (t, y) => { const g = fadeIn(G(s, X(t), y)); E(g, 'circle', { r: 11, fill: '#fff', stroke: '#000', 'stroke-width': 3 }); E(g, 'line', { x1: 0, y1: 0, x2: 0, y2: -7, class: 'ln thin' }); E(g, 'line', { x1: 0, y1: 0, x2: 5, y2: 0, class: 'ln thin' }); T(g, 0, 28, `timer ${t}s`, 'tiny'); return g; };
+  let c1, c2;
+  return [
+    ['alice orders at 0s. processElement() registers a processing-time timer for 0 + 15 = 15s and stores its time in state.', () => { fadeIn(Pill(s, X(0), 124, '', 'k-a', 20)); c1 = Clock(15, 124); }],
+    ['alice orders again at 8s. The old timer is deleted and a new one is set for 23s. She is clearly still active.', () => {
+      at(now, X(8), 0); fadeIn(Pill(s, X(8), 124, '', 'k-a', 20)); later(() => c1.style.opacity = .2, 500); c2 = Clock(23, 124); c2.style.opacity = 0; later(() => c2.style.opacity = 1, 900);
+    }],
+    ['Time passes. No events from alice…', () => at(now, X(20), 0)],
+    ['At 23s the timer fires. onTimer() runs for key "alice" and emits an alert.', () => {
+      at(now, X(23), 0); later(() => { c2.querySelector('circle').setAttribute('fill', '#D7001E'); fadeIn(Pill(s, X(31), 98, 'ALERT alice inactive', 'late', 168)); }, 800);
+    }],
+    ['bob orders 5000 at 26s. ctx.output(BIG, order) sends a copy to the side output, a separate stream you read with getSideOutput(BIG).', () => {
+      at(now, X(26), 0); fadeIn(Pill(s, X(26), 184, 'bob 5000', 'k-b', 80));
+      const cp = Pill(s, X(26), 184, 'bob 5000', 'k-b', 80); later(() => at(cp, X(26), 60), 600);
+    }],
+    ['bob gets his own timer at 41s. Timers are kept per key and checkpointed like state, so they survive a restart.', () => Clock(40, 184)],
+  ];
+});
+
+/* ---------- 8: checkpoints ---------- */
+stage('a8', 'A checkpoint barrier flows through the job, then a crash and a restore.', LEG.a + LEG.y + LEG.ok + LEG.late, (s, later) => {
+  const src = Box(s, 30, 70, 130, 64, 'source'), sum = Box(s, 275, 70, 130, 64, 'keyed sum'), snk = Box(s, 520, 70, 130, 64, 'Kafka sink');
+  Arrow(s, 160, 102, 273, 102, 'ln thin'); Arrow(s, 405, 102, 518, 102, 'ln thin');
+  const off = T(s, 95, 158, 'offset 5', 'mono'), st = T(s, 340, 158, 'alice = 20', 'mono'), tx = T(s, 585, 158, 'txn 7 open', 'mono');
+  const store = Box(s, 150, 206, 380, 62, '', 'box'); const sl = T(s, 340, 224, 'checkpoint storage', 'small');
+  const bar = G(s, 168, 0); E(bar, 'rect', { x: -6, y: 62, width: 12, height: 80, fill: '#FFE500', stroke: '#000', 'stroke-width': 2.5 }); T(bar, 0, 56, 'barrier 7', 'tiny'); bar.style.opacity = 0;
+  const chip = (x, label, tx2) => { const p = fadeIn(Pill(s, x, 158, label, 'hl', 92)); later(() => at(p, tx2, 250), 500); return p; };
+  let X1, chips = [];
+  return [
+    ['Records flow normally. The keyed sum holds alice = 20 in its state, and the source has read up to offset 5.', () => {
+      [0, 1, 2].forEach(j => { const p = G(s, 165, 102); E(p, 'circle', { r: 8, fill: BLUE, stroke: '#000', 'stroke-width': 2 }); later(() => at(p, 268, 102), 200 + j * 500); later(() => gone(p), 1100 + j * 500); });
+    }],
+    ['The JobManager starts checkpoint 7. The source snapshots its offset (5) and injects a barrier into the stream, behind every record it has already sent.', () => { fadeIn(bar); chips.push(chip(95, 'offset 5', 220)); }],
+    ['The barrier travels with the data. When it reaches the keyed sum, that operator snapshots its state (alice = 20) asynchronously and forwards the barrier. Processing barely pauses.', () => { at(bar, 412, 0); later(() => chips.push(chip(340, 'alice = 20', 340)), 900); }],
+    ['At the sink, the barrier pre-commits the Kafka transaction. Once every operator has acknowledged, checkpoint 7 is complete and the transaction is committed.', () => {
+      at(bar, 512, 0); later(() => { chips.push(chip(585, 'txn 7', 460)); }, 900);
+      later(() => { store.r.setAttribute('class', 'okbox'); sl.textContent = 'checkpoint 7 complete ✓'; sl.style.fill = '#00873C'; tx.textContent = 'txn 7 committed'; gone(bar); }, 2000);
+    }],
+    ['Later, alice orders 10 more (state = 30), and then a bad record makes the keyed sum throw. The job fails.', () => {
+      st.textContent = 'alice = 30'; tx.textContent = 'txn 8 open';
+      X1 = E(s, 'g'); X1.style.opacity = 0; E(X1, 'line', { x1: 300, y1: 76, x2: 380, y2: 128, stroke: '#D7001E', 'stroke-width': 8 }); E(X1, 'line', { x1: 380, y1: 76, x2: 300, y2: 128, stroke: '#D7001E', 'stroke-width': 8 });
+      later(() => { sum.r.setAttribute('class', 'dead'); X1.style.opacity = 1; }, 900);
+    }],
+    ['Restart: every operator reloads its state from checkpoint 7 (alice = 20 again) and the source rewinds to offset 5. Records after the checkpoint are replayed, and transaction 8 is aborted, so each result appears exactly once.', () => {
+      X1.remove(); sum.r.setAttribute('class', 'box');
+      chips.slice(0, 2).forEach((c, k) => at(c, k ? 340 : 95, 158)); chips.slice(2).forEach(gone);
+      later(() => { st.textContent = 'alice = 20 (restored)'; st.style.fill = '#00873C'; off.textContent = 'replay from 5'; tx.textContent = 'txn 8 aborted'; chips.forEach(gone); }, 1100);
+    }],
+  ];
+});
+
+/* ---------- 9: joins ---------- */
+stage('a9', 'An interval join matches payments to orders by time. Broadcast state shares rules with every subtask.', LEG.a + LEG.b + LEG.y, (s, later) => {
+  const X = t => 110 + t * 14; Axis(s, X, 204, 0, 36, 5);
+  T(s, 12, 76, 'orders', 'small', 'start'); T(s, 12, 156, 'payments', 'small', 'start');
+  E(s, 'line', { x1: 110, y1: 70, x2: 620, y2: 70, class: 'ln thin dash' }); E(s, 'line', { x1: 110, y1: 150, x2: 620, y2: 150, class: 'ln thin dash' });
+  const band = (t0, col) => { const r = E(s, 'rect', { x: X(t0), y: 132, width: 140, height: 36, fill: col, opacity: .18, stroke: '#000', 'stroke-width': 2, 'stroke-dasharray': '5 4' }); s.insertBefore(r, s.firstChild); return r; };
+  const unionLane = () => { T(s, 12, 256, 'union', 'small', 'start'); E(s, 'line', { x1: 110, y1: 250, x2: 620, y2: 250, class: 'ln thin dash' }); };
+  return [
+    ['Order o1 at 1s. The interval join waits for a payment with orderId o1 whose time falls in [1s, 1s + 10s].', () => { fadeIn(Pill(s, X(1), 70, 'o1', 'k-a', 38)); band(1, BLUE); }],
+    ['A payment for o1 at 5s is inside the interval, so the join emits "PAID o1 … after 4000 ms".', () => {
+      fadeIn(Pill(s, X(5), 150, 'o1 card', 'k-a', 70)); later(() => { fadeIn(E(s, 'line', { x1: X(1), y1: 84, x2: X(5), y2: 136, stroke: '#00873C', 'stroke-width': 4 })); fadeIn(Pill(s, X(14), 110, 'PAID o1', 'ok', 80)); }, 800);
+    }],
+    ['Order o2 at 2s, but its payment arrives at 30s, outside [2s, 12s]. No match. Once the watermark passes 12s, Flink drops o2 from the join state, so state stays bounded.', () => {
+      fadeIn(Pill(s, X(2) + 16, 70, 'o2', 'k-b', 38)); band(2.6, ORANGE); later(() => fadeIn(Pill(s, X(30), 150, 'o2 cash', 'k-b', 70)), 600);
+    }],
+    ['union is simpler: two streams of the same type become one, with no matching.', () => {
+      unionLane(); s.querySelectorAll('.pill.k-a, .pill.k-b').forEach((p, k) => { const c = p.cloneNode(true); s.appendChild(c); later(() => { c.style.transform = c.style.transform.replace(/,\s*[\d.]+px\)/, ', 250px)'); }, 100 + k * 150); });
+    }],
+    ['Broadcast state: a small "threshold" stream is copied to EVERY parallel subtask, so every subtask has the rule locally.', () => {
+      s.replaceChildren(); Box(s, 20, 110, 130, 60, 'threshold');
+      [20, 110, 200].forEach((y, k) => { Box(s, 440, y, 220, 60, ''); T(s, 454, y + 24, `subtask ${k + 1}`, 'small', 'start'); Arrow(s, 150, 140, 436, y + 30, 'ln thin dash'); });
+      [50, 140, 230].forEach((y, k) => { const p = fadeIn(Pill(s, 85, 140, '100', 'hl', 50)); later(() => at(p, 620, y), 400 + k * 200); });
+      later(() => [44, 134, 224].forEach(y => T(s, 454, y + 26, 'limit = 100', 'mono', 'start')), 1500);
+    }],
+    ['Orders are keyed as usual, and each is checked against the local copy of the rule. Send a new threshold and every subtask switches at once, without a restart.', () => {
+      const a = fadeIn(Pill(s, 300, 50, 'alice 150', 'k-a', 86)); const b = fadeIn(Pill(s, 300, 230, 'bob 50', 'k-b', 70));
+      later(() => { relabel(a, 'FLAGGED', 'late'); relabel(b, 'ok', 'ok'); }, 1000);
+    }],
+  ];
+});
+
+/* ---------- 10: SQL ---------- */
+stage('a10', 'Each part of the SQL query becomes an operator you already know.', LEG.y, (s, later) => {
+  const lines = ['INSERT INTO window_totals', 'SELECT window_start, window_end,', '  customer, SUM(amount), COUNT(*)', 'FROM TABLE(TUMBLE(TABLE orders,', '  DESCRIPTOR(et), INTERVAL \'10\' SECOND))', 'GROUP BY window_start, window_end,', '  customer'];
+  const hl = lines.map((l, k) => E(s, 'rect', { x: 12, y: 30 + k * 30, width: 340, height: 26, class: 'sqlhl' }));
+  lines.forEach((l, k) => T(s, 18, 48 + k * 30, l, 'mono', 'start'));
+  const names = ['Kafka source: orders', 'watermark: et − 5 s', 'hash by customer', 'window agg: 10 s', 'print sink'];
+  const nodes = names.map((n, k) => { const g = E(s, 'g', { class: 'node' }); Box(g, 420, 8 + k * 54, 240, 40, n, 'box', 33 + k * 54); return g; });
+  for (let k = 0; k < 4; k++) Arrow(s, 540, 48 + k * 54, 540, 60 + k * 54, 'ln thin');
+  const on = (ls, ns) => { hl.forEach((r, k) => r.style.opacity = ls.includes(k) ? 1 : 0); nodes.forEach((g, k) => g.classList.toggle('on', ns.includes(k))); };
+  return [
+    ['FROM ... orders reads the Kafka table. Its DDL declared WATERMARK FOR et, so a watermark assigner comes right after the source.', () => on([3], [0, 1])],
+    ['GROUP BY ... customer becomes a hash shuffle on customer: the same as keyBy.', () => on([5, 6], [2])],
+    ['TUMBLE(... DESCRIPTOR(et), INTERVAL \'10\' SECOND) becomes a 10s event-time tumbling window on that keyed stream.', () => on([3, 4], [3])],
+    ['SUM(amount) and COUNT(*) become the window\'s incremental aggregate, like aggregate() in Chapter 6.', () => on([2], [3])],
+    ['INSERT INTO window_totals becomes the sink.', () => on([0], [4])],
+    ['The whole query runs as one streaming job on the same runtime, with the same state, checkpoints and watermarks. SQL is a front end, not a different engine.', () => on([0, 1, 2, 3, 4, 5, 6], [0, 1, 2, 3, 4])],
+  ];
+});
+
+/* ---------- 11: ForSt ---------- */
+stage('a11', 'Where state lives: RocksDB (before Flink 2) compared with ForSt (Flink 2).', LEG.a + LEG.ok + LEG.late, (s, later) => {
+  T(s, 20, 22, 'RocksDB: state on local disk', 'small', 'start'); T(s, 360, 22, 'ForSt: state in remote storage', 'small', 'start');
+  const tmL = Box(s, 20, 34, 150, 140, ''); T(s, 30, 54, 'TaskManager', 'tiny', 'start'); Box(s, 32, 64, 126, 96, '', 'slot'); T(s, 95, 170, 'local disk', 'tiny muted');
+  const tmR = Box(s, 360, 34, 150, 140, ''); T(s, 370, 54, 'TaskManager', 'tiny', 'start'); Box(s, 372, 64, 126, 40, '', 'slot'); T(s, 435, 118, 'cache', 'tiny muted');
+  Box(s, 20, 206, 310, 62, ''); T(s, 30, 224, 'remote storage (S3, HDFS)', 'tiny', 'start');
+  Box(s, 360, 206, 310, 62, ''); T(s, 370, 224, 'remote storage (S3, HDFS)', 'tiny', 'start');
+  const blk = (x, y) => { const g = G(s, x, y); E(g, 'rect', { x: 0, y: 0, width: 16, height: 16, class: 'blk' }); return g; };
+  const grid = (x0, y0, cols, n) => Array.from({ length: n }, (_, k) => [x0 + (k % cols) * 22, y0 + Math.floor(k / cols) * 22]);
+  let left = [], right = [];
+  return [
+    ['RocksDB keeps ALL of an operator\'s state on the TaskManager\'s local disk. A checkpoint uploads a copy to remote storage.', () => {
+      left = grid(40, 72, 5, 12).map(([x, y]) => fadeIn(blk(x, y)));
+      grid(40, 236, 12, 12).forEach(([x, y], k) => { const b = blk(40 + (k % 5) * 22, 72 + Math.floor(k / 5) * 22); later(() => at(b, x, y), 400 + k * 60); });
+    }],
+    ['The TaskManager dies. A replacement must DOWNLOAD all of that state before it can process a single record. With hundreds of GB, that takes minutes.', () => {
+      tmL.r.setAttribute('class', 'dead'); left.forEach(gone);
+      const nb = Box(s, 190, 34, 140, 140, ''); T(s, 200, 54, 'new TaskManager', 'tiny', 'start');
+      grid(40, 236, 12, 12).forEach(([x, y], k) => { const b = blk(x, y); later(() => at(b, 200 + (k % 5) * 22, 72 + Math.floor(k / 5) * 22), 300 + k * 280); });
+    }],
+    ['ForSt keeps the PRIMARY copy of state in remote storage. The TaskManager keeps only a small cache of hot keys.', () => {
+      right = grid(380, 236, 12, 12).map(([x, y]) => fadeIn(blk(x, y)));
+      [0, 1, 2].forEach(k => fadeIn(blk(382 + k * 22, 76)));
+    }],
+    ['Checkpoints are cheap: the state files are already remote, so Flink mostly records which files belong to the checkpoint.', () => {
+      const p = fadeIn(Pill(s, 435, 150, 'file list', 'ok', 76)); later(() => at(p, 620, 220), 600);
+    }],
+    ['The TaskManager dies. The replacement starts almost at once: it reads straight from remote storage and warms its cache as keys are used. Rescaling is just as fast.', () => {
+      tmR.r.setAttribute('class', 'dead');
+      later(() => { Box(s, 520, 34, 140, 140, '', 'okbox'); T(s, 530, 54, 'new TaskManager', 'tiny', 'start'); T(s, 590, 110, 'running', 't').style.fill = '#00873C'; }, 500);
+      later(() => { const b = blk(380, 236); at(b, 540, 130); }, 1200);
+    }],
+    ['A remote read is slower than a local one, so Flink 2 adds an async state API: while one key waits for storage, the operator keeps processing other keys.', () => {}],
+  ];
+});
+</script>
+</body>
+</html>

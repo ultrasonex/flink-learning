@@ -1,0 +1,48 @@
+# flink-learning
+
+Hands-on Apache Flink **2.3.1** course in Java (Corretto 21). Each chapter in
+[`src/main/java/learn/flink`](src/main/java/learn/flink) is a runnable job. The course site is in
+[`docs/index.html`](docs/index.html) and is served by GitHub Pages, with an animation for every concept.
+
+## Setup
+```bash
+brew install --cask corretto@21
+brew install maven
+```
+Start Kafka Dev Studio (`kds start`, broker `localhost:19092`), then create the topics:
+```bash
+for t in orders orders-enriched words payments threshold totals; do
+  docker exec kds-broker-1 /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 \
+    --create --if-not-exists --topic $t --partitions 1 --replication-factor 1
+done
+```
+
+## Run a chapter
+Local MiniCluster (one JVM, web UI on http://localhost:8082):
+```bash
+mvn -q compile exec:exec -Dmain=learn.flink.Ch03KafkaIO
+mvn -q compile exec:exec -Dmain=learn.flink.Ch06Windows -Dargs=sliding
+```
+Docker session cluster (JobManager + 2 TaskManagers, UI on http://localhost:8081):
+```bash
+docker compose up -d
+mvn -q package
+docker compose exec jobmanager flink run -d -c learn.flink.Ch03KafkaIO /opt/jobs/flink-learning.jar
+docker compose logs -f taskmanager          # print() output
+```
+
+| Chapter | Class | Topics |
+|---|---|---|
+| 1 How a job runs | `Ch01HelloFlink` | none |
+| 2 Transformations | `Ch02Transformations` | `words` |
+| 3 Kafka in/out | `Ch03KafkaIO` | `orders` → `orders-enriched` |
+| 4 Keyed state | `Ch04KeyedState` | `orders` |
+| 5 Watermarks | `Ch05Watermarks` | `orders` |
+| 6 Windows | `Ch06Windows` | `orders` |
+| 7 Process functions | `Ch07ProcessFunction` | `orders` |
+| 8 Checkpoints | `Ch08Checkpointing` | `orders` → `totals` |
+| 9 Joins | `Ch09Joins`, `Ch09Broadcast` | `orders`, `payments`, `threshold` |
+| 10 SQL | `Ch10Sql` | `orders` |
+| 11 Flink 2 / ForSt | `Ch11ForStState` | `orders` |
+
+Each class's header comment lists the messages to paste and the expected output.
