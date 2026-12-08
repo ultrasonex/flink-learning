@@ -39,6 +39,12 @@ Produce panel, **Custom JSON** tab, batch size 1, interval 1000 ms, **Start**:
 `{{ts}}` is the current time, so Faker data is live event time. For exact watermark, lateness and crash
 experiments, use the hand-written messages in each class's header, and restart the job between the two kinds of data.
 
+## Run from IntelliJ
+Open the folder, set the Project SDK to a JDK 17+, then click ▶ next to any chapter's `main()`.
+The `ide` Maven profile turns on automatically in IntelliJ and puts the Flink jars on the classpath.
+If you get `NoClassDefFoundError: org/apache/flink/...`, click **Reload All Maven Projects** in the Maven tool window.
+Web UI while running: http://localhost:8082. Build jars for Docker from a terminal (`mvn package`) to keep them slim.
+
 ## Run a chapter
 Local MiniCluster (one JVM, web UI on http://localhost:8082):
 ```bash
