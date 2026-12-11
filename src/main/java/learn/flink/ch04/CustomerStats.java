@@ -71,8 +71,9 @@ public class CustomerStats extends KeyedProcessFunction<String, Order, CustomerS
         double newTotal = addToTotal(o.getAmount());
         List<Double> last = rememberAmount(o.getAmount());
 
-        log.info("[stats {}] {}: +{} -> total {}, last {}", subtask, customer, o.getAmount(), newTotal, last);
-        out.collect(new CustomerSummary(customer, newTotal, last));
+        long updatedAt = ctx.timerService().currentProcessingTime();
+        log.info("[stats {}] {}: +{} at ts={} -> total {}, last {}", subtask, customer, o.getAmount(), o.getTs(), newTotal, last);
+        out.collect(new CustomerSummary(customer, newTotal, last, o.getTs(), updatedAt));
     }
 
     /** MapState: true if this customer already sent this orderId, otherwise remembers it. */

@@ -13,7 +13,7 @@ import org.apache.flink.streaming.api.environment.StreamExecutionEnvironment;
  *   {"orderId":"o2","customer":"bob","amount":5,"ts":2000}
  *   {"orderId":"o3","customer":"alice","amount":20,"ts":3000}
  *   {"orderId":"o3","customer":"alice","amount":20,"ts":3000}   <- duplicate: dropped, WARN in the log
- * Expected: CustomerSummary(customer=alice, total=30.0, lastAmounts=[10.0, 20.0]) ...
+ * Expected: CustomerSummary(customer=alice, total=30.0, lastAmounts=[10.0, 20.0], asOfEventTs=3000, updatedAt=<now>) ...
  * Note the "1>" / "2>" prefix: the same customer always lands on the same subtask.
  */
 public class Ch04KeyedState {

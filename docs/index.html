@@ -383,6 +383,8 @@ public class CustomerSummary {
     private String customer;
     private double total;
     private List<Double> lastAmounts;
+    private long asOfEventTs;   // event time: ts of the order that produced this state
+    private long updatedAt;     // processing time: when Flink computed it
 }</script>
 
 <h3>The function: CustomerStats</h3>
@@ -429,8 +431,9 @@ public class CustomerStats extends KeyedProcessFunction<String, Order, CustomerS
         double newTotal = addToTotal(o.getAmount());
         List<Double> last = rememberAmount(o.getAmount());
 
-        log.info("[stats {}] {}: +{} -> total {}, last {}", subtask, customer, o.getAmount(), newTotal, last);
-        out.collect(new CustomerSummary(customer, newTotal, last));
+        long updatedAt = ctx.timerService().currentProcessingTime();
+        log.info("[stats {}] {}: +{} at ts={} -> total {}, last {}", subtask, customer, o.getAmount(), o.getTs(), newTotal, last);
+        out.collect(new CustomerSummary(customer, newTotal, last, o.getTs(), updatedAt));
     }
 
     // MapState: true if this customer already sent this orderId, otherwise remembers it
@@ -468,6 +471,7 @@ public class CustomerStats extends KeyedProcessFunction<String, Order, CustomerS
 <p><b><code>isDuplicate</code> (MapState).</b> Kafka sources and upstream retries can deliver the same order twice. <code>contains</code> checks one entry, <code>put</code> stores one entry. A duplicate is logged at WARN and dropped with <code>return</code>, so the total isn't counted twice.</p>
 <p><b><code>addToTotal</code> (ValueState).</b> The classic read-modify-write. The first order of a customer (or the first after a TTL expiry) reads <code>null</code>, so it starts from 0.</p>
 <p><b><code>rememberAmount</code> (ListState).</b> <code>get()</code> returns an <code>Iterable</code>, which has no <code>size()</code> or <code>remove()</code>, so the code copies it into an <code>ArrayList</code>, appends the new amount, drops the oldest until 3 are left, and writes the list back with <code>update()</code>. <code>update</code> replaces the whole list; <code>add</code> would only append.</p>
+<p><b>Two times on every summary.</b> A running total only means something together with the moment it describes. <code>asOfEventTs</code> is <b>event time</b>: the <code>ts</code> of the order that produced this state, the business answer to "alice had spent 30 as of when?". <code>updatedAt</code> is <b>processing time</b>: the wall clock on the TaskManager when Flink computed it, from <code>ctx.timerService().currentProcessingTime()</code>. They differ by the delay through Kafka and Flink, and a lot when you replay old data: a replay computed today still carries last month's <code>asOfEventTs</code>. Chapter 5 is about event time. Note that <code>asOfEventTs</code> is the time of the <em>latest arriving</em> order; if orders arrive out of order, the state can include orders newer than it.</p>
 <p><b>The logs</b> use <code>@Slf4j</code>. <code>[stats 1]</code> or <code>[stats 2]</code> is the subtask, like the <code>1&gt;</code>/<code>2&gt;</code> print prefix. The <code>{}</code> placeholders only build the message if that level is enabled. In production, per-record lines belong at DEBUG.</p>
 
 <div class="note try"><b>Try it</b>
@@ -479,9 +483,10 @@ public class CustomerStats extends KeyedProcessFunction<String, Order, CustomerS
 {"orderId":"o3","customer":"alice","amount":20,"ts":3000}
 {"orderId":"o3","customer":"alice","amount":20,"ts":3000}</code></pre>
 <p>Expected output (your prefixes may differ):</p>
-<pre><code>1&gt; CustomerSummary(customer=alice, total=10.0, lastAmounts=[10.0])
-2&gt; CustomerSummary(customer=bob, total=5.0, lastAmounts=[5.0])
-1&gt; CustomerSummary(customer=alice, total=30.0, lastAmounts=[10.0, 20.0])</code></pre>
+<pre><code>1&gt; CustomerSummary(customer=alice, total=10.0, lastAmounts=[10.0], asOfEventTs=1000, updatedAt=1796958960736)
+2&gt; CustomerSummary(customer=bob, total=5.0, lastAmounts=[5.0], asOfEventTs=2000, updatedAt=1796958961744)
+1&gt; CustomerSummary(customer=alice, total=30.0, lastAmounts=[10.0, 20.0], asOfEventTs=3000, updatedAt=1796958962752)</code></pre>
+<p><code>updatedAt</code> is your current time in epoch milliseconds, so your numbers differ. With the Faker template both times are "now" and differ by only a few milliseconds.</p>
 <p>The fourth message prints nothing. In the log you get <code>[stats 1] alice: duplicate order o3 dropped</code>. Locally the logs are in your terminal. On Docker, open a TaskManager in the web UI and go to <b>Logs</b>, or run <code>docker compose logs -f taskmanager</code>.</p>
 <p><b>See TTL work:</b> change <code>STATE_TTL</code> to <code>Duration.ofSeconds(30)</code>, send an alice order, wait 30 seconds, send another. The total starts again, and the old orderId is no longer a duplicate.</p></div>
 <div class="note pit"><b>Pitfall</b><p>Don't store per-key data in a regular Java field such as a <code>HashMap</code> in your function. It isn't checkpointed, it isn't scoped to keys, and it is lost on restart. Use Flink state.</p></div>

@@ -14,4 +14,6 @@ public class CustomerSummary {
     private String customer;
     private double total;
     private List<Double> lastAmounts;
+    private long asOfEventTs; // event time: ts of the order that produced this state (when it happened)
+    private long updatedAt;   // processing time: wall clock when Flink updated the state (when it was computed)
 }
