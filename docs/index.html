@@ -353,40 +353,139 @@ public static class Order {
 
 <!-- ============ 4 ============ -->
 <section class="ch" id="ch4" data-title="keyBy and keyed state">
-<div class="ch-head"><div class="ch-num">04</div><div><h2>keyBy and keyed state</h2><div class="sub">Partitioning by key, ValueState, ListState, TTL</div></div></div>
+<div class="ch-head"><div class="ch-num">04</div><div><h2>keyBy and keyed state</h2><div class="sub">Partitioning by key, ValueState, ListState, MapState, TTL</div></div></div>
 <div class="prose">
-<p><code>keyBy(o -&gt; o.getCustomer())</code> hashes the key and sends every record with that key to the same parallel subtask. This guarantee is what makes per-key state possible.</p>
+<p><code>keyBy(Order::getCustomer)</code> hashes the key and sends every record with that key to the same parallel subtask. This guarantee is what makes per-key state possible.</p>
 <p>Inside a keyed function, <code>getState(...)</code> returns a handle that is automatically <b>scoped to the current key</b>. You write <code>total.value()</code>, and Flink gives you alice's total while it processes alice and bob's total while it processes bob. State lives on the subtask, so reads are local and fast. Flink includes it in every checkpoint, so it survives failures.</p>
-<p>Main state types: <code>ValueState&lt;T&gt;</code> (one value), <code>ListState&lt;T&gt;</code>, <code>MapState&lt;K,V&gt;</code>, plus reducing and aggregating variants. Add a <b>TTL</b> so keys you no longer see don't stay in state forever.</p>
 </div>
 <figure class="stage" id="a4"></figure>
 <div class="prose">
-<script type="text/x-java" class="snippet">static class RunningTotal extends KeyedProcessFunction<String, Order, String> {
+<h3>The three state types</h3>
+<table>
+<tr><th>Type</th><th>Holds, per key</th><th>Main methods</th><th>In this chapter</th></tr>
+<tr><td><code>ValueState&lt;T&gt;</code></td><td>One value</td><td><code>value()</code>, <code>update(v)</code>, <code>clear()</code></td><td><code>total</code>: the running total</td></tr>
+<tr><td><code>ListState&lt;T&gt;</code></td><td>A list</td><td><code>add(v)</code>, <code>addAll(list)</code>, <code>get()</code>, <code>update(list)</code>, <code>clear()</code></td><td><code>lastAmounts</code>: the last 3 amounts</td></tr>
+<tr><td><code>MapState&lt;K,V&gt;</code></td><td>A map</td><td><code>get(k)</code>, <code>put(k,v)</code>, <code>contains(k)</code>, <code>remove(k)</code>, <code>keys()</code>, <code>entries()</code></td><td><code>seenOrders</code>: orderId to ts, to drop duplicates</td></tr>
+</table>
+<p>Pick by how you read the data. Use <code>ValueState</code> when you always read the whole thing. Use <code>MapState</code> when you look up or change one entry at a time: with ForSt or RocksDB each map entry is stored separately, so <code>contains</code> and <code>put</code> touch only that entry. A <code>ValueState&lt;Map&gt;</code> would read and write the whole map every time. <code>ReducingState</code> and <code>AggregatingState</code> also exist; they fold each new value into one result.</p>
+
+<h3>The job</h3>
+<p>Laid out like Chapter 2: <code>main()</code> only wires source, logic and sink, and the logic is its own class in <code>learn.flink.ch04</code>.</p>
+<script type="text/x-java" class="snippet">// learn/flink/Ch04KeyedState.java
+Common.orders(env, "ch04")
+      .keyBy(Order::getCustomer)                     // same customer -> same subtask -> same state
+      .process(new CustomerStats()).name("customer-stats").uid("customer-stats")
+      .print().name("print");
+
+// learn/flink/ch04/CustomerSummary.java: the output, a Lombok POJO
+@Data @NoArgsConstructor @AllArgsConstructor
+public class CustomerSummary {
+    private String customer;
+    private double total;
+    private List<Double> lastAmounts;
+}</script>
+
+<h3>The function: CustomerStats</h3>
+<script type="text/x-java" class="snippet">@Slf4j
+public class CustomerStats extends KeyedProcessFunction<String, Order, CustomerSummary> {
+
+    static final int LAST_N = 3;
+    static final Duration STATE_TTL = Duration.ofHours(1);
+
     private transient ValueState<Double> total;
+    private transient ListState<Double> lastAmounts;
+    private transient MapState<String, Long> seenOrders;
+    private transient int subtask;
 
     @Override
-    public void open(OpenContext ctx) {                       // Flink 2: OpenContext, not Configuration
-        var desc = new ValueStateDescriptor<>("total", Types.DOUBLE);
-        desc.enableTimeToLive(StateTtlConfig.newBuilder(Duration.ofHours(1)).build());
-        total = getRuntimeContext().getState(desc);
+    public void open(OpenContext ctx) {
+        StateTtlConfig ttl = StateTtlConfig.newBuilder(STATE_TTL).build();
+
+        ValueStateDescriptor<Double> totalDesc = new ValueStateDescriptor<>("total", Types.DOUBLE);
+        totalDesc.enableTimeToLive(ttl);
+        total = getRuntimeContext().getState(totalDesc);
+
+        ListStateDescriptor<Double> lastDesc = new ListStateDescriptor<>("last-amounts", Types.DOUBLE);
+        lastDesc.enableTimeToLive(ttl);
+        lastAmounts = getRuntimeContext().getListState(lastDesc);
+
+        MapStateDescriptor<String, Long> seenDesc = new MapStateDescriptor<>("seen-orders", Types.STRING, Types.LONG);
+        seenDesc.enableTimeToLive(ttl);                 // in a MapState each entry expires on its own
+        seenOrders = getRuntimeContext().getMapState(seenDesc);
+
+        subtask = getRuntimeContext().getTaskInfo().getIndexOfThisSubtask() + 1;
+        log.info("[stats {}] started, keeping last {} amounts, state TTL {}", subtask, LAST_N, STATE_TTL);
     }
 
     @Override
-    public void processElement(Order o, Context ctx, Collector<String> out) throws Exception {
-        double t = (total.value() == null ? 0 : total.value()) + o.getAmount();  // this key's value only
-        total.update(t);
-        out.collect(ctx.getCurrentKey() + " total=" + t);
+    public void processElement(Order o, Context ctx, Collector<CustomerSummary> out) throws Exception {
+        String customer = ctx.getCurrentKey();
+
+        if (isDuplicate(o)) {
+            log.warn("[stats {}] {}: duplicate order {} dropped", subtask, customer, o.getOrderId());
+            return;                                     // emit nothing, state unchanged
+        }
+
+        double newTotal = addToTotal(o.getAmount());
+        List<Double> last = rememberAmount(o.getAmount());
+
+        log.info("[stats {}] {}: +{} -> total {}, last {}", subtask, customer, o.getAmount(), newTotal, last);
+        out.collect(new CustomerSummary(customer, newTotal, last));
+    }
+
+    // MapState: true if this customer already sent this orderId, otherwise remembers it
+    private boolean isDuplicate(Order o) throws Exception {
+        if (seenOrders.contains(o.getOrderId())) return true;
+        seenOrders.put(o.getOrderId(), o.getTs());
+        return false;
+    }
+
+    // ValueState: read, change, write back. value() is null for a new (or expired) key
+    private double addToTotal(double amount) throws Exception {
+        Double current = total.value();
+        double updated = (current == null ? 0 : current) + amount;
+        total.update(updated);
+        return updated;
+    }
+
+    // ListState: get() is an Iterable, so copy, trim to the last LAST_N, and replace with update()
+    private List<Double> rememberAmount(double amount) throws Exception {
+        List<Double> amounts = new ArrayList<>();
+        lastAmounts.get().forEach(amounts::add);
+        amounts.add(amount);
+        while (amounts.size() > LAST_N) amounts.remove(0);
+        lastAmounts.update(amounts);
+        return amounts;
     }
 }</script>
+
+<h3>How it works, piece by piece</h3>
+<p><b><code>KeyedProcessFunction&lt;String, Order, CustomerSummary&gt;</code></b> is <code>&lt;KEY, IN, OUT&gt;</code>. <code>String</code> must match what <code>keyBy</code> returns (the customer), <code>Order</code> is each input record, and <code>CustomerSummary</code> is what <code>out.collect(...)</code> emits. It is the most flexible function: keyed state, timers (Chapter 7), side outputs, and zero, one or many outputs per input.</p>
+<p><b>The fields are <code>transient</code>.</b> The function object is built on your machine, serialized and shipped to each TaskManager. A state handle can't be serialized and only exists at runtime, so the fields start empty and are filled in <code>open()</code>. The handle is not the data: the values live in the state backend and go into every checkpoint.</p>
+<p><b><code>open(OpenContext)</code></b> runs once per parallel copy, on the TaskManager, before the first record. A <b>descriptor</b> describes a state: its name and its type. The name (<code>"total"</code>, <code>"last-amounts"</code>, <code>"seen-orders"</code>), together with the operator's <code>uid</code>, is how a checkpoint or savepoint finds the state again, so don't rename it once a job is running. The type (<code>Types.DOUBLE</code>…) tells Flink how to serialize values without guessing. <code>getState</code>, <code>getListState</code> and <code>getMapState</code> then return the handles. They only work after <code>keyBy</code>.</p>
+<p><b>TTL</b> (time-to-live): an entry that hasn't been written for <code>STATE_TTL</code> expires, and the next read acts as if it was never there (<code>value()</code> returns <code>null</code>, the list is empty, <code>contains</code> is false). Each write restarts the clock; reads don't. The clock is processing time, not event time. Without a TTL, every customer and every orderId ever seen stays in state forever.</p>
+<p><b><code>processElement</code></b> runs once per order. Before calling it, Flink sets the current key, so every state call below reads and writes only this customer's data. <code>ctx.getCurrentKey()</code> returns that key.</p>
+<p><b><code>isDuplicate</code> (MapState).</b> Kafka sources and upstream retries can deliver the same order twice. <code>contains</code> checks one entry, <code>put</code> stores one entry. A duplicate is logged at WARN and dropped with <code>return</code>, so the total isn't counted twice.</p>
+<p><b><code>addToTotal</code> (ValueState).</b> The classic read-modify-write. The first order of a customer (or the first after a TTL expiry) reads <code>null</code>, so it starts from 0.</p>
+<p><b><code>rememberAmount</code> (ListState).</b> <code>get()</code> returns an <code>Iterable</code>, which has no <code>size()</code> or <code>remove()</code>, so the code copies it into an <code>ArrayList</code>, appends the new amount, drops the oldest until 3 are left, and writes the list back with <code>update()</code>. <code>update</code> replaces the whole list; <code>add</code> would only append.</p>
+<p><b>The logs</b> use <code>@Slf4j</code>. <code>[stats 1]</code> or <code>[stats 2]</code> is the subtask, like the <code>1&gt;</code>/<code>2&gt;</code> print prefix. The <code>{}</code> placeholders only build the message if that level is enabled. In production, per-record lines belong at DEBUG.</p>
+
 <div class="note try"><b>Try it</b>
 <pre><code>mvn -q compile exec:exec -Dmain=learn.flink.Ch04KeyedState</code></pre>
-<p><b>Live data:</b> start the Faker <code>orders</code> template (Chapter 0).</p>
-<p><b>Exact:</b></p>
+<p><b>Live data:</b> start the Faker <code>orders</code> template (Chapter 0). Its order IDs come from a small pool, so you will also see duplicates being dropped.</p>
+<p><b>Exact:</b> the last message is a duplicate of the one before it:</p>
 <pre><code>{"orderId":"o1","customer":"alice","amount":10,"ts":1000}
 {"orderId":"o2","customer":"bob","amount":5,"ts":2000}
+{"orderId":"o3","customer":"alice","amount":20,"ts":3000}
 {"orderId":"o3","customer":"alice","amount":20,"ts":3000}</code></pre>
-<p>Expected: <code>alice total=30.0 last3=[10.0, 20.0]</code>. All of alice's lines carry the same <code>1&gt;</code> or <code>2&gt;</code> prefix.</p></div>
+<p>Expected output (your prefixes may differ):</p>
+<pre><code>1&gt; CustomerSummary(customer=alice, total=10.0, lastAmounts=[10.0])
+2&gt; CustomerSummary(customer=bob, total=5.0, lastAmounts=[5.0])
+1&gt; CustomerSummary(customer=alice, total=30.0, lastAmounts=[10.0, 20.0])</code></pre>
+<p>The fourth message prints nothing. In the log you get <code>[stats 1] alice: duplicate order o3 dropped</code>. Locally the logs are in your terminal. On Docker, open a TaskManager in the web UI and go to <b>Logs</b>, or run <code>docker compose logs -f taskmanager</code>.</p>
+<p><b>See TTL work:</b> change <code>STATE_TTL</code> to <code>Duration.ofSeconds(30)</code>, send an alice order, wait 30 seconds, send another. The total starts again, and the old orderId is no longer a duplicate.</p></div>
 <div class="note pit"><b>Pitfall</b><p>Don't store per-key data in a regular Java field such as a <code>HashMap</code> in your function. It isn't checkpointed, it isn't scoped to keys, and it is lost on restart. Use Flink state.</p></div>
+<div class="note pit"><b>Pitfall</b><p>State that only grows will eventually fill the TaskManager. Give every state a TTL, or clear it yourself (<code>clear()</code>, <code>remove(k)</code>, or a timer as in Chapter 7). The deduplication map is the usual offender: one entry per order, forever, unless it expires.</p></div>
 </div>
 <button class="done-btn" data-done="ch4" aria-pressed="false">Mark chapter done</button>
 </section>
@@ -634,7 +733,7 @@ t.executeSql("""
         "state.backend.type", "forst",
         "state.backend.forst.primary-dir", "file:///tmp/flink-checkpoints/forst")));   // s3://... in production
 env.enableCheckpointing(5_000);
-// the same RunningTotal from Chapter 4 runs unchanged on ForSt</script>
+// the same CustomerStats from Chapter 4 runs unchanged on ForSt</script>
 <div class="note try"><b>Try it</b>
 <pre><code>mvn -q compile exec:exec -Dmain=learn.flink.Ch11ForStState</code></pre>
 <p>Start the Faker <code>orders</code> template, or send the Chapter 4 messages. The results are the same as Chapter 4, but now look at <code>/tmp/flink-checkpoints/forst</code> locally, or <code>./checkpoints/forst</code> when the job runs on Docker. The state's primary files are there, not inside the TaskManager.</p></div>

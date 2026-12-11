@@ -6,7 +6,7 @@ import org.apache.flink.streaming.api.environment.StreamExecutionEnvironment;
 import java.util.Map;
 
 /**
- * Chapter 11: Flink 2 disaggregated state. Same running total as chapter 4, but on the ForSt state backend.
+ * Chapter 11: Flink 2 disaggregated state. Same CustomerStats function as chapter 4, but on the ForSt state backend.
  * ForSt keeps the primary copy of state in a (remote) file system with a local cache, so TaskManagers
  * hold less on local disk and recover and rescale faster. Here the "remote" store is a local directory.
  *
@@ -22,7 +22,7 @@ public class Ch11ForStState {
 
         Common.orders(env, "ch11")
               .keyBy(o -> o.getCustomer())
-              .process(new Ch04KeyedState.RunningTotal())
+              .process(new learn.flink.ch04.CustomerStats())
               .print();
 
         env.execute("ch11-forst-state");
