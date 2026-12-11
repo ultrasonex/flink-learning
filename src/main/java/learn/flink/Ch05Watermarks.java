@@ -1,7 +1,7 @@
 package learn.flink;
 
-import learn.flink.Common.Order;
 import learn.flink.ch05.ClassifyLateness;
+import learn.flink.ch05.OrderTiming;
 import org.apache.flink.streaming.api.datastream.SingleOutputStreamOperator;
 import org.apache.flink.streaming.api.environment.StreamExecutionEnvironment;
 
@@ -24,7 +24,7 @@ public class Ch05Watermarks {
         StreamExecutionEnvironment env = Common.env();
         env.setParallelism(1); // one subtask, so there is one watermark to follow
 
-        SingleOutputStreamOperator<Order> onTime = Common.orders(env, "ch05")
+        SingleOutputStreamOperator<OrderTiming> onTime = Common.orders(env, "ch05")
               .assignTimestampsAndWatermarks(Common.orderWatermarks()).name("watermarks").uid("watermarks") // right after the source
               .process(new ClassifyLateness()).name("classify-lateness").uid("classify-lateness");
 

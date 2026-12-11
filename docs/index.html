@@ -8,12 +8,29 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<script>
+try { document.documentElement.dataset.theme = localStorage.getItem('flink-theme') ||
+  (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch { document.documentElement.dataset.theme = 'light'; }
+</script>
 <style>
 :root{
   --paper:#FFFFFF; --ink:#000000; --mute:#3B3B3B;
   --blue:#1446FF; --orange:#FF6A00; --red:#D7001E; --green:#00873C; --yellow:#FFE500;
+  --on-accent:#FFFFFF;          /* text on blue, red, green fills */
+  --hover:#F0F0F0; --code-bg:#EDEDED; --pre-bg:#000000; --pre-edge:#000000;
+  --slot:#F2F2F2; --dead-bg:#FFE3E6; --ok-bg:#E3F5EA;
+  color-scheme:light;
   --rule:4px solid var(--ink);
   --body:"Archivo",system-ui,sans-serif; --mono:"JetBrains Mono",ui-monospace,monospace;
+}
+/* dark theme: same high contrast, inverted. Accents are lightened so they stay readable on black. */
+:root[data-theme="dark"]{
+  --paper:#000000; --ink:#FFFFFF; --mute:#C9C9C9;
+  --blue:#7B96FF; --orange:#FF8A33; --red:#FF5C6C; --green:#33D17A; --yellow:#FFE500;
+  --on-accent:#000000;
+  --hover:#262626; --code-bg:#2A2A2A; --pre-bg:#141414; --pre-edge:#FFFFFF;
+  --slot:#1E1E1E; --dead-bg:#3D0A12; --ok-bg:#06301A;
+  color-scheme:dark;
 }
 *{box-sizing:border-box}
 html{scroll-behavior:smooth;scroll-padding-top:24px}
@@ -28,7 +45,7 @@ nav.toc{position:sticky;top:0;height:100vh;overflow:auto;border-right:var(--rule
 .toc ol{list-style:none;margin:0;padding:0}
 .toc li a{display:grid;grid-template-columns:38px 1fr 18px;gap:6px;align-items:baseline;padding:10px 24px;text-decoration:none;font-size:16px;line-height:1.3;border-bottom:2px solid var(--ink)}
 .toc li a .n{font-weight:800;font-variation-settings:"wdth" 125;font-variant-numeric:tabular-nums}
-.toc li a:hover{background:#F0F0F0}
+.toc li a:hover{background:var(--hover)}
 .toc li a[aria-current="true"]{background:var(--ink);color:var(--paper)}
 .toc li a .chk{font-weight:900}
 .toc .progress{padding:16px 24px;font-size:15px}
@@ -56,13 +73,13 @@ h3{font-weight:800;font-variation-settings:"wdth" 110;font-size:24px;margin:40px
 p{margin:0 0 16px}
 ul,ol.steps{padding-left:22px;margin:0 0 16px}
 li{margin:4px 0}
-code{font:500 .86em var(--mono);background:#EDEDED;padding:1px 5px;border-radius:3px}
-pre{background:var(--ink);color:#fff;font:14px/1.55 var(--mono);padding:20px 22px;overflow:auto;margin:16px 0 24px;border-radius:0}
+code{font:500 .86em var(--mono);background:var(--code-bg);padding:1px 5px;border-radius:3px}
+pre{background:var(--pre-bg);color:#fff;border:2px solid var(--pre-edge);font:14px/1.55 var(--mono);padding:20px 22px;overflow:auto;margin:16px 0 24px;border-radius:0}
 pre code{background:none;padding:0;color:inherit;font-size:inherit}
 pre .c{color:#9FB6FF}
 table{border-collapse:collapse;width:100%;margin:12px 0 24px;font-size:16px}
 th,td{border:2px solid var(--ink);padding:8px 12px;text-align:left;vertical-align:top}
-th{background:var(--ink);color:#fff;font-weight:700}
+th{background:var(--ink);color:var(--paper);font-weight:700}
 
 /* callouts */
 .note{border:3px solid var(--ink);padding:16px 20px 6px;margin:24px 0;position:relative}
@@ -76,25 +93,25 @@ th{background:var(--ink);color:#fff;font-weight:700}
 
 /* animation stage */
 figure.stage{margin:28px 0 32px;border:var(--rule)}
-figure.stage svg{display:block;width:100%;height:auto;background:#fff;border-bottom:var(--rule)}
+figure.stage svg{display:block;width:100%;height:auto;background:var(--paper);border-bottom:var(--rule)}
 .ctrl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 14px;border-bottom:2px solid var(--ink)}
-.ctrl button{font:700 16px var(--body);font-variation-settings:"wdth" 110;background:#fff;color:var(--ink);border:3px solid var(--ink);padding:6px 16px;cursor:pointer;min-width:84px}
-.ctrl button:hover{background:var(--yellow)}
-.ctrl button.primary{background:var(--ink);color:#fff}
-.ctrl button.primary:hover{background:var(--blue);border-color:var(--blue)}
-.ctrl button:disabled{opacity:.35;cursor:default;background:#fff}
+.ctrl button{font:700 16px var(--body);font-variation-settings:"wdth" 110;background:var(--paper);color:var(--ink);border:3px solid var(--ink);padding:6px 16px;cursor:pointer;min-width:84px}
+.ctrl button:hover{background:var(--yellow);color:#000}
+.ctrl button.primary{background:var(--ink);color:var(--paper)}
+.ctrl button.primary:hover{background:var(--blue);border-color:var(--blue);color:var(--on-accent)}
+.ctrl button:disabled{opacity:.35;cursor:default;background:var(--paper);color:var(--ink)}
 .ctrl .cnt{margin-left:auto;font:600 14px var(--mono)}
 .cap{padding:14px 18px 16px;font-size:18px;min-height:84px;margin:0}
 .legend{display:flex;flex-wrap:wrap;gap:16px;padding:10px 14px;border-top:2px solid var(--ink);font-size:14px}
 .legend span::before{content:"";display:inline-block;width:12px;height:12px;border:2px solid var(--ink);border-radius:50%;margin-right:6px;vertical-align:-1px;background:var(--sw)}
 
 /* svg vocabulary */
-svg .box{fill:#fff;stroke:var(--ink);stroke-width:3}
+svg .box{fill:var(--paper);stroke:var(--ink);stroke-width:3}
 svg .box.strong{fill:var(--ink)}
-svg .box.strong+text{fill:#fff}
-svg .slot{fill:#F2F2F2;stroke:var(--ink);stroke-width:2;stroke-dasharray:6 4}
-svg .dead{fill:#FFE3E6;stroke:var(--red)}
-svg .okbox{fill:#E3F5EA;stroke:var(--green)}
+svg .box.strong+text{fill:var(--paper)}
+svg .slot{fill:var(--slot);stroke:var(--ink);stroke-width:2;stroke-dasharray:6 4}
+svg .dead{fill:var(--dead-bg);stroke:var(--red)}
+svg .okbox{fill:var(--ok-bg);stroke:var(--green)}
 svg text{font-family:var(--body);fill:var(--ink)}
 svg .t{font-size:16px;font-weight:700}
 svg .small{font-size:14px;font-weight:700}
@@ -106,23 +123,36 @@ svg .ln.thin{stroke-width:2}
 svg .ln.dash{stroke-dasharray:7 6}
 svg .ah{fill:var(--ink)}
 svg .mv{transition:transform .9s cubic-bezier(.6,0,.25,1),opacity .5s}
-svg .pill rect{stroke:var(--ink);stroke-width:2.5;fill:#fff}
+svg .pill rect{stroke:var(--ink);stroke-width:2.5;fill:var(--paper)}
 svg .pill text{font-size:13px;font-weight:700}
-svg .pill.k-a rect{fill:var(--blue)} svg .pill.k-a text{fill:#fff}
-svg .pill.k-b rect{fill:var(--orange)}
-svg .pill.late rect{fill:var(--red)} svg .pill.late text{fill:#fff}
-svg .pill.hl rect{fill:var(--yellow)}
-svg .pill.ok rect{fill:var(--green)} svg .pill.ok text{fill:#fff}
-svg .pill.inv rect{fill:var(--ink)} svg .pill.inv text{fill:#fff}
-svg .win{fill:#fff;stroke:var(--ink);stroke-width:2.5;transition:fill .5s}
+svg .pill.k-a rect{fill:var(--blue)} svg .pill.k-a text{fill:var(--on-accent)}
+svg .pill.k-b rect{fill:var(--orange)} svg .pill.k-b text{fill:#000}
+svg .pill.late rect{fill:var(--red)} svg .pill.late text{fill:var(--on-accent)}
+svg .pill.hl rect{fill:var(--yellow)} svg .pill.hl text{fill:#000}
+svg .pill.ok rect{fill:var(--green)} svg .pill.ok text{fill:var(--on-accent)}
+svg .pill.inv rect{fill:var(--ink)} svg .pill.inv text{fill:var(--paper)}
+svg .win{fill:var(--paper);stroke:var(--ink);stroke-width:2.5;transition:fill .5s}
 svg .win.fired{fill:var(--blue)}
-svg .win.fired+text{fill:#fff}
+svg .win.fired+text{fill:var(--on-accent)}
 svg .sqlhl{fill:var(--yellow);opacity:0;transition:opacity .4s}
-svg .node.on rect{fill:var(--yellow)}
+svg text.on-yellow{fill:#000}
+svg .node.on rect{fill:var(--yellow)} svg .node.on text{fill:#000}
 svg .blk{fill:var(--blue);stroke:var(--ink);stroke-width:1.5}
 
-.done-btn{font:700 16px var(--body);border:3px solid var(--ink);background:#fff;padding:10px 18px;cursor:pointer;margin-top:12px}
-.done-btn[aria-pressed="true"]{background:var(--ink);color:#fff}
+.done-btn{font:700 16px var(--body);border:3px solid var(--ink);background:var(--paper);color:var(--ink);padding:10px 18px;cursor:pointer;margin-top:12px}
+.done-btn[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+
+/* colours the animation scripts and the hero write as SVG attributes: CSS beats attributes, so map them to the theme */
+svg [fill="#000"]{fill:var(--ink)} svg [stroke="#000"]{stroke:var(--ink)}
+svg [fill="#fff"]{fill:var(--paper)}
+svg [fill="#1446FF"]{fill:var(--blue)} svg [stroke="#1446FF"]{stroke:var(--blue)}
+svg [fill="#FF6A00"]{fill:var(--orange)}
+svg [fill="#D7001E"]{fill:var(--red)} svg [stroke="#D7001E"]{stroke:var(--red)}
+svg [stroke="#00873C"]{stroke:var(--green)}
+
+/* theme switch */
+.theme-btn{display:block;margin:0 24px 16px;font:700 15px var(--body);background:var(--paper);color:var(--ink);border:3px solid var(--ink);padding:6px 12px;cursor:pointer}
+.theme-btn:hover{background:var(--ink);color:var(--paper)}
 
 footer{padding:40px 0;font-size:15px;color:var(--mute)}
 
@@ -144,6 +174,7 @@ footer{padding:40px 0;font-size:15px;color:var(--mute)}
 <div class="shell">
 <nav class="toc" aria-label="Chapters">
   <a class="brand" href="#top">Flink, by moving parts</a>
+  <button class="theme-btn" id="themeBtn" type="button"></button>
   <div class="progress"><span id="progText">0 of 12 chapters done</span><div class="bar" aria-hidden="true"><i id="progBar"></i></div></div>
   <ol id="tocList"></ol>
 </nav>
@@ -166,7 +197,7 @@ footer{padding:40px 0;font-size:15px;color:var(--mute)}
       <circle class="stream-dot" cx="0" cy="60" r="13" style="animation-delay:-6.1s"/>
     </g>
     <rect x="430" y="22" width="140" height="76" fill="#000"/>
-    <text x="500" y="68" text-anchor="middle" style="fill:#fff;font:800 22px Archivo,sans-serif">operator</text>
+    <text x="500" y="68" text-anchor="middle" style="fill:var(--paper);font:800 22px Archivo,sans-serif">operator</text>
   </svg>
 </header>
 
@@ -509,7 +540,7 @@ public class CustomerStats extends KeyedProcessFunction<String, Order, CustomerS
 <script type="text/x-java" class="snippet">// learn/flink/Ch05Watermarks.java
 env.setParallelism(1);                                   // one subtask, so there is one watermark to follow
 
-SingleOutputStreamOperator<Order> onTime = Common.orders(env, "ch05")
+SingleOutputStreamOperator<OrderTiming> onTime = Common.orders(env, "ch05")
       .assignTimestampsAndWatermarks(Common.orderWatermarks()).name("watermarks").uid("watermarks")
       .process(new ClassifyLateness()).name("classify-lateness").uid("classify-lateness");
 
@@ -524,9 +555,9 @@ public static WatermarkStrategy<Order> orderWatermarks() {
 
 <h3>The function: ClassifyLateness</h3>
 <script type="text/x-java" class="snippet">@Slf4j
-public class ClassifyLateness extends ProcessFunction<Order, Order> {
+public class ClassifyLateness extends ProcessFunction<Order, OrderTiming> {
 
-    public static final OutputTag<Order> LATE = new OutputTag<>("late-orders") {};
+    public static final OutputTag<OrderTiming> LATE = new OutputTag<>("late-orders") {};
 
     private transient int subtask;
 
@@ -537,21 +568,35 @@ public class ClassifyLateness extends ProcessFunction<Order, Order> {
     }
 
     @Override
-    public void processElement(Order o, Context ctx, Collector<Order> out) {
+    public void processElement(Order o, Context ctx, Collector<OrderTiming> out) {
         long eventTs = ctx.timestamp();                          // set by the timestamp assigner
         long watermark = ctx.timerService().currentWatermark();  // Long.MIN_VALUE until the first watermark
+        long processedAt = ctx.timerService().currentProcessingTime();
+        boolean noWatermarkYet = watermark == Long.MIN_VALUE;
 
-        if (watermark == Long.MIN_VALUE) {
+        OrderTiming timing = new OrderTiming(o.getOrderId(), o.getCustomer(), eventTs, noWatermarkYet ? null : watermark, processedAt);
+
+        if (noWatermarkYet) {
             log.info("[lateness {}] {} ts={} watermark=none yet -> on time", subtask, o.getOrderId(), eventTs);
-            out.collect(o);
+            out.collect(timing);
         } else if (eventTs <= watermark) {
             log.warn("[lateness {}] {} ts={} watermark={} -> LATE by {} ms", subtask, o.getOrderId(), eventTs, watermark, watermark - eventTs);
-            ctx.output(LATE, o);
+            ctx.output(LATE, timing);
         } else {
             log.info("[lateness {}] {} ts={} watermark={} -> on time, {} ms ahead", subtask, o.getOrderId(), eventTs, watermark, eventTs - watermark);
-            out.collect(o);
+            out.collect(timing);
         }
     }
+}
+
+// learn/flink/ch05/OrderTiming.java: the output, a Lombok POJO
+@Data @NoArgsConstructor @AllArgsConstructor
+public class OrderTiming {
+    private String orderId;
+    private String customer;
+    private long eventTs;      // event time: when the order happened
+    private Long watermark;    // the job's event-time clock when it arrived; null = none yet
+    private long processedAt;  // processing time: wall clock when Flink handled it
 }</script>
 
 <h3>How it works, piece by piece</h3>
@@ -559,9 +604,10 @@ public class ClassifyLateness extends ProcessFunction<Order, Order> {
 <p><b>When are watermarks emitted?</b> Not with every record. Every 200 ms (<code>pipeline.auto-watermark-interval</code>) Flink asks the generator for the current watermark and sends it downstream if it moved forward. That's why the course says to send messages slower than that, and why a record sees the watermark from <em>before</em> it arrived.</p>
 <p><b><code>assignTimestampsAndWatermarks(...)</code></b> sits right after the source and parsing, at parallelism 1. Every later operator gets both the timestamps and the watermarks from here. An operator with several inputs uses the <b>minimum</b> of their watermarks, which is why the place you assign them matters (see the pitfall).</p>
 <p><b><code>withIdleness(Duration)</code></b> (not used here) marks a source split as idle after that long without data, so an empty Kafka partition doesn't hold the minimum watermark back forever.</p>
-<p><b><code>ProcessFunction&lt;Order, Order&gt;</code></b> is <code>&lt;IN, OUT&gt;</code>: orders in, orders out. It isn't keyed (no <code>keyBy</code>), so there's no keyed state here, but it still gets the timestamp, the watermark and side outputs through <code>ctx</code>.</p>
+<p><b><code>ProcessFunction&lt;Order, OrderTiming&gt;</code></b> is <code>&lt;IN, OUT&gt;</code>: orders in, timing records out. It isn't keyed (no <code>keyBy</code>), so there's no keyed state here, but it still gets the timestamp, the watermark and side outputs through <code>ctx</code>.</p>
 <p><b><code>ctx.timestamp()</code></b> is the event time the assigner set. <b><code>ctx.timerService().currentWatermark()</code></b> is the watermark this subtask has received so far. Before the first watermark it is <code>Long.MIN_VALUE</code>, which the code reports as "none yet".</p>
 <p><b>The <code>OutputTag</code> and <code>ctx.output(LATE, o)</code></b> send late orders to a <b>side output</b>, a second stream next to the main one. In production you don't want late data mixed in with on-time data, and you don't want it silently dropped either. A side output lets you print it, count it, or write it to a separate topic. The <code>{}</code> after <code>new OutputTag&lt;&gt;(...)</code> makes an anonymous subclass, so Flink can still see the <code>Order</code> type at runtime (Java erases generics). <code>getSideOutput(LATE)</code> in <code>main()</code> picks that stream up.</p>
+<p><b><code>OrderTiming</code> carries three clocks side by side.</b> <code>eventTs</code> is when the order happened. <code>watermark</code> is where the job's event-time clock stood when it arrived; <code>Long</code> rather than <code>long</code>, so "no watermark yet" can be <code>null</code> instead of the confusing <code>-9223372036854775808</code>. <code>processedAt</code> is the wall clock when Flink handled it. Late or not is decided by the first two only. <code>processedAt − eventTs</code> is how far behind real time the event arrived, which is huge for the hand-written <code>ts</code> values and a few milliseconds for Faker data.</p>
 <p><b><code>print("on-time")</code> and <code>print("LATE")</code></b> add a prefix to each line, so the two streams are easy to tell apart. With parallelism 1 there is no <code>1&gt;</code> subtask number.</p>
 <p><b>The logs</b> show the numbers behind each decision: the event time, the watermark, and how far ahead or behind the event is. A late event is logged at WARN.</p>
 
@@ -575,17 +621,17 @@ public class ClassifyLateness extends ProcessFunction<Order, Order> {
 {"orderId":"c","customer":"alice","amount":1,"ts":17000}
 {"orderId":"d","customer":"alice","amount":1,"ts":30000}
 {"orderId":"e","customer":"alice","amount":1,"ts":15000}</code></pre>
-<p>Log and output:</p>
+<p>Log and output (your <code>processedAt</code> values differ):</p>
 <pre><code>[lateness 1] a ts=10000 watermark=none yet -&gt; on time
-on-time&gt; Order{a, alice, 1.0, ts=10000}
+on-time&gt; OrderTiming(orderId=a, customer=alice, eventTs=10000, watermark=null, processedAt=1796959718644)
 [lateness 1] b ts=20000 watermark=4999 -&gt; on time, 15001 ms ahead
-on-time&gt; Order{b, alice, 1.0, ts=20000}
+on-time&gt; OrderTiming(orderId=b, customer=alice, eventTs=20000, watermark=4999, processedAt=1796959719653)
 [lateness 1] c ts=17000 watermark=14999 -&gt; on time, 2001 ms ahead
-on-time&gt; Order{c, alice, 1.0, ts=17000}
+on-time&gt; OrderTiming(orderId=c, customer=alice, eventTs=17000, watermark=14999, processedAt=1796959720682)
 [lateness 1] d ts=30000 watermark=14999 -&gt; on time, 15001 ms ahead
-on-time&gt; Order{d, alice, 1.0, ts=30000}
+on-time&gt; OrderTiming(orderId=d, customer=alice, eventTs=30000, watermark=14999, processedAt=1796959721713)
 [lateness 1] e ts=15000 watermark=24999 -&gt; LATE by 9999 ms
-LATE&gt; Order{e, alice, 1.0, ts=15000}</code></pre>
+LATE&gt; OrderTiming(orderId=e, customer=alice, eventTs=15000, watermark=24999, processedAt=1796959722748)</code></pre>
 <p><code>c</code> is out of order (17000 after 20000) but still ahead of the watermark, so it is on time. That's what the 5 seconds buy you. <code>e</code> is 10 seconds behind the newest event, more than the 5 allowed, so it goes to <code>LATE</code>. On Docker, these lines are in the TaskManager log: web UI → Task Managers → Logs, or <code>docker compose logs -f taskmanager</code>.</p>
 <p><b>Change the bound:</b> set <code>Duration.ofSeconds(15)</code> in <code>orderWatermarks()</code> and send the same five. Now <code>e</code> is on time too. A bigger bound means fewer late events, but windows (Chapter 6) wait longer before firing.</p></div>
 <div class="note pit"><b>Pitfall: where you assign watermarks matters</b><p>Assign them right after the source. If you assign them after a rebalance, each parallel copy sees only some of the timestamps. The operator downstream takes the <em>minimum</em> watermark of its inputs, so time stalls and windows never fire. This course hit exactly that bug while it was being built.</p></div>
@@ -596,7 +642,7 @@ LATE&gt; Order{e, alice, 1.0, ts=15000}</code></pre>
 
 <!-- ============ 6 ============ -->
 <section class="ch" id="ch6" data-title="Windows">
-<div class="ch-head"><div class="ch-num">06</div><div><h2>Windows</h2><div class="sub">Tumbling, sliding, session, and late data</div></div></div>
+<div class="ch-head"><div class="ch-num">06</div><div><h2>Windows</h2><div class="sub">Tumbling, sliding, session, allowed lateness and late data</div></div></div>
 <div class="prose">
 <p>A window cuts an endless stream into finite groups you can aggregate. Every window has an end time, and it <b>fires</b> when the watermark passes that end.</p>
 <ul>
@@ -604,32 +650,126 @@ LATE&gt; Order{e, alice, 1.0, ts=15000}</code></pre>
 <li><b>Sliding</b> windows have a size and a slide. They overlap, so an event can belong to several. Example: "the last 10 s, updated every 5 s".</li>
 <li><b>Session</b> windows are separated by a gap of inactivity. Their size depends on the data. Example: "a user's browsing burst".</li>
 </ul>
-<p>Use <code>aggregate()</code> or <code>reduce()</code> where you can: they keep one small accumulator per window. <code>process()</code> buffers every record but gives you all of them and the window metadata. Combine them to get both benefits. <code>allowedLateness</code> keeps a fired window open to updates for a while, and <code>sideOutputLateData</code> catches anything later than that.</p>
 </div>
 <figure class="stage" id="a6"></figure>
 <div class="prose">
-<script type="text/x-java" class="snippet">Common.ordersWithEventTime(env, "ch06")
-      .keyBy(o -> o.getCustomer())
-      .window(TumblingEventTimeWindows.of(Duration.ofSeconds(10)))
-   // .window(SlidingEventTimeWindows.of(Duration.ofSeconds(10), Duration.ofSeconds(5)))
-   // .window(EventTimeSessionWindows.withGap(Duration.ofSeconds(5)))
-      .allowedLateness(Duration.ofSeconds(5))
-      .sideOutputLateData(LATE)
-      .aggregate(new SumCount(), new Describe());   // incremental sum + window metadata</script>
+<h3>The job</h3>
+<p>Same layout as the earlier chapters: <code>main()</code> wires the steps, and the logic lives in <code>learn.flink.ch06</code>: <code>SumCount</code> adds up, <code>DescribeWindow</code> labels the result, <code>WindowTotal</code> is the output.</p>
+<script type="text/x-java" class="snippet">// learn/flink/Ch06Windows.java
+static final Duration ALLOWED_LATENESS = Duration.ofSeconds(5);
+static final OutputTag<Order> TOO_LATE = new OutputTag<>("too-late") {};
+
+SingleOutputStreamOperator<WindowTotal> totals = Common.ordersWithEventTime(env, "ch06")
+        .keyBy(Order::getCustomer)
+        .window(windows(type))
+        .allowedLateness(ALLOWED_LATENESS)      // keep window state 5 s past the end, re-fire on late orders
+        .sideOutputLateData(TOO_LATE)           // later than that: side output instead of silently dropped
+        .aggregate(new SumCount(), new DescribeWindow()).name("window-totals").uid("window-totals");
+
+totals.print("window").name("print-windows");
+totals.getSideOutput(TOO_LATE).print("too-late").name("print-too-late");
+
+static WindowAssigner<Object, TimeWindow> windows(String type) {
+    return switch (type) {
+        case "sliding" -> SlidingEventTimeWindows.of(Duration.ofSeconds(10), Duration.ofSeconds(5));
+        case "session" -> EventTimeSessionWindows.withGap(Duration.ofSeconds(5));
+        default -> TumblingEventTimeWindows.of(Duration.ofSeconds(10));
+    };
+}</script>
+
+<h3>The functions</h3>
+<script type="text/x-java" class="snippet">// learn/flink/ch06/SumCount.java: adds up each order as it arrives
+public class SumCount implements AggregateFunction<Order, SumCount.Acc, SumCount.Acc> {
+
+    @Data @NoArgsConstructor @AllArgsConstructor
+    public static class Acc {
+        private double sum;
+        private long count;
+    }
+
+    public Acc createAccumulator()   { return new Acc(); }                     // first order of a window
+    public Acc add(Order o, Acc acc) {                                          // every order
+        acc.setSum(acc.getSum() + o.getAmount());
+        acc.setCount(acc.getCount() + 1);
+        return acc;
+    }
+    public Acc getResult(Acc acc)    { return acc; }                           // when the window fires
+    public Acc merge(Acc a, Acc b)   { return new Acc(a.getSum() + b.getSum(), a.getCount() + b.getCount()); } // session merges
+}
+
+// learn/flink/ch06/DescribeWindow.java: runs when a window fires
+@Slf4j
+public class DescribeWindow extends ProcessWindowFunction<SumCount.Acc, WindowTotal, String, TimeWindow> {
+    @Override
+    public void process(String customer, Context ctx, Iterable<SumCount.Acc> results, Collector<WindowTotal> out) {
+        SumCount.Acc r = results.iterator().next();        // with aggregate() there is exactly one element
+        TimeWindow w = ctx.window();
+        long watermark = ctx.currentWatermark();
+        long emittedAt = ctx.currentProcessingTime();
+
+        log.info("[window {}] {} [{},{}) sum={} count={} fired at watermark {}",
+                getRuntimeContext().getTaskInfo().getIndexOfThisSubtask() + 1,
+                customer, w.getStart(), w.getEnd(), r.getSum(), r.getCount(), watermark);
+
+        out.collect(new WindowTotal(customer, w.getStart(), w.getEnd(), r.getSum(), r.getCount(), watermark, emittedAt));
+    }
+}
+
+// learn/flink/ch06/WindowTotal.java: the output
+@Data @NoArgsConstructor @AllArgsConstructor
+public class WindowTotal {
+    private String customer;
+    private long windowStart;  // event time, inclusive
+    private long windowEnd;    // event time, exclusive
+    private double sum;
+    private long count;
+    private long watermark;    // event-time clock when the window fired
+    private long emittedAt;    // processing time: when the result was produced
+}</script>
+
+<h3>How it works, piece by piece</h3>
+<p><b><code>keyBy(Order::getCustomer)</code> then <code>.window(...)</code></b> gives every customer their own windows. Alice's <code>[0,10000)</code> and bob's <code>[0,10000)</code> are separate, each with its own accumulator in keyed state.</p>
+<p><b>The window assigner</b> (<code>windows(type)</code>) decides which window or windows each order belongs to, from its event time. Tumbling 10 s puts <code>ts=12000</code> in <code>[10000,20000)</code>. Sliding 10 s every 5 s puts it in <code>[5000,15000)</code> and <code>[10000,20000)</code>. A session window starts with the order and grows while orders keep arriving within 5 s of each other. All three return <code>WindowAssigner&lt;Object, TimeWindow&gt;</code>, which is why one method can return any of them. Windows are aligned to the epoch: a 10 s window always starts at a multiple of 10000.</p>
+<p><b>When a window fires:</b> when the watermark reaches <code>windowEnd − 1</code>, the window's last millisecond. With a 5 s out-of-orderness bound, <code>[0,10000)</code> fires once an order with <code>ts ≥ 15000</code> has been seen (watermark 10999). Without new orders, the watermark doesn't move and nothing fires.</p>
+<p><b><code>aggregate(new SumCount(), new DescribeWindow())</code></b> combines two functions, and you get the strengths of both:</p>
+<ul>
+<li><b><code>SumCount</code></b> is an <code>AggregateFunction&lt;IN, ACC, OUT&gt;</code>. Each window stores one small <code>Acc</code>, and every order is folded into it as it arrives, so a window with a million orders still stores two numbers. <code>merge</code> is only needed for session windows: when an order bridges two sessions, they become one, and their accumulators are merged.</li>
+<li><b><code>DescribeWindow</code></b> is a <code>ProcessWindowFunction&lt;IN, OUT, KEY, WINDOW&gt;</code>. On its own it would buffer every order until the window fires. Here it receives only the single result from <code>SumCount</code>, and adds what only the window knows: the key, <code>ctx.window().getStart()</code> and <code>getEnd()</code>, and the clocks.</li>
+</ul>
+<p><b><code>allowedLateness(5 s)</code></b> keeps a window's state for 5 more seconds of event time after it fires. A late order in that period updates the accumulator, and the window <b>fires again</b> with the corrected total. So the same <code>(customer, windowStart)</code> can be emitted more than once. Downstream must treat results as <b>upserts</b> (replace the previous value for that key), not as new rows. In SQL terms, it is an updating result. The state is dropped when the watermark passes <code>windowEnd − 1 + 5000</code>.</p>
+<p><b><code>sideOutputLateData(TOO_LATE)</code></b> catches orders that arrive after the state is gone. Without it, they would be dropped silently, which is the default.</p>
+<p><b>The times in <code>WindowTotal</code>.</b> <code>windowStart</code> and <code>windowEnd</code> are the event-time period the total covers: "alice spent 30 between 0 s and 10 s". That is the time this result is about. <code>watermark</code> is the event-time clock when it fired, which tells you whether a line is the first firing or a late update: a second line for the same window with a higher count is the update. <code>emittedAt</code> is the wall clock when the result was produced.</p>
+<p><b>The logs</b> show each firing, with the watermark that triggered it.</p>
+
 <div class="note try"><b>Try it</b>
 <pre><code>mvn -q compile exec:exec -Dmain=learn.flink.Ch06Windows                       # tumbling
 mvn -q compile exec:exec -Dmain=learn.flink.Ch06Windows -Dargs=sliding
 mvn -q compile exec:exec -Dmain=learn.flink.Ch06Windows -Dargs=session</code></pre>
-<p><b>Live data:</b> start the Faker <code>orders</code> template. Every 10 s, each customer's window fires with lines like <code>[1796695260000,1796695270000) alice sum=2123.3 count=3</code>.</p>
-<p><b>Exact (restart the job first):</b></p>
+<p>Wait until the job is running, about 5 seconds, before you send anything.</p>
+<p><b>Live data:</b> start the Faker <code>orders</code> template. Every 10 s, each customer's window fires with a line like <code>WindowTotal(customer=alice, windowStart=1796695260000, windowEnd=1796695270000, sum=2123.3, count=3, ...)</code>.</p>
+<p><b>Exact (restart the job first):</b> send one at a time:</p>
 <pre><code>{"orderId":"1","customer":"alice","amount":10,"ts":1000}
 {"orderId":"2","customer":"alice","amount":20,"ts":4000}
 {"orderId":"3","customer":"bob","amount":5,"ts":8000}
 {"orderId":"4","customer":"alice","amount":30,"ts":12000}
-{"orderId":"5","customer":"alice","amount":1,"ts":30000}
-{"orderId":"6","customer":"alice","amount":99,"ts":2000}</code></pre>
-<p>Tumbling output: <code>[0,10000) alice sum=30.0 count=2</code>, <code>[0,10000) bob sum=5.0 count=1</code>, <code>[10000,20000) alice sum=30.0 count=1</code>, then <code>late&gt; Order{6, alice, 99.0, ts=2000}</code>.</p></div>
+{"orderId":"5","customer":"alice","amount":1,"ts":16000}
+{"orderId":"6","customer":"alice","amount":7,"ts":6000}
+{"orderId":"7","customer":"alice","amount":1,"ts":30000}
+{"orderId":"8","customer":"alice","amount":99,"ts":2000}</code></pre>
+<p>Tumbling output (your <code>emittedAt</code> values and <code>1&gt;</code>/<code>2&gt;</code> prefixes differ):</p>
+<pre><code>window:2&gt; WindowTotal(customer=alice, windowStart=0, windowEnd=10000, sum=30.0, count=2, watermark=10999, emittedAt=1796959747173)
+window:2&gt; WindowTotal(customer=bob, windowStart=0, windowEnd=10000, sum=5.0, count=1, watermark=10999, emittedAt=1796959747179)
+window:2&gt; WindowTotal(customer=alice, windowStart=0, windowEnd=10000, sum=37.0, count=3, watermark=10999, emittedAt=1796959748077)
+window:2&gt; WindowTotal(customer=alice, windowStart=10000, windowEnd=20000, sum=31.0, count=2, watermark=24999, emittedAt=1796959749186)
+too-late:2&gt; Order{8, alice, 99.0, ts=2000}</code></pre>
+<ul>
+<li>Order 5 (<code>ts=16000</code>) moves the watermark to 10999, past the end of <code>[0,10000)</code>, so alice's and bob's first windows fire.</li>
+<li>Order 6 (<code>ts=6000</code>) is late, but the watermark 10999 is still within <code>10000 − 1 + 5000</code>, so alice's <code>[0,10000)</code> fires <b>again</b>: sum 37, count 3. That's the upsert.</li>
+<li>Order 7 (<code>ts=30000</code>) moves the watermark to 24999, so <code>[10000,20000)</code> fires with orders 4 and 5. Alice's <code>[0,10000)</code> state is now dropped.</li>
+<li>Order 8 (<code>ts=2000</code>) belongs to a window whose state is gone, so it goes to <code>too-late</code>.</li>
+</ul></div>
 <div class="note pit"><b>Pitfall</b><p>"My windows never fire" almost always means the watermark isn't moving. Typical causes: no new events, an idle partition, or watermarks assigned after a shuffle. Look at the watermark of each operator in the web UI.</p></div>
+<div class="note pit"><b>Pitfall: allowed lateness means updates</b><p>With <code>allowedLateness</code>, one window can produce several results. If the sink appends, for example to a Kafka topic read as a log, consumers see 30 and then 37 for the same window and may add them up. Write to a store that upserts by <code>(customer, windowStart)</code>, or have consumers keep only the latest value.</p></div>
 </div>
 <button class="done-btn" data-done="ch6" aria-pressed="false">Mark chapter done</button>
 </section>
@@ -903,8 +1043,8 @@ function stage(id, intro, legend, build) {
   reset();
 }
 const LEG = {
-  a: `<span style="--sw:${BLUE}">alice</span>`, b: `<span style="--sw:${ORANGE}">bob</span>`,
-  late: `<span style="--sw:#D7001E">late or failed</span>`, y: `<span style="--sw:#FFE500">barrier or highlight</span>`, ok: `<span style="--sw:#00873C">committed or complete</span>`
+  a: `<span style="--sw:var(--blue)">alice</span>`, b: `<span style="--sw:var(--orange)">bob</span>`,
+  late: `<span style="--sw:var(--red)">late or failed</span>`, y: `<span style="--sw:var(--yellow)">barrier or highlight</span>`, ok: `<span style="--sw:var(--green)">committed or complete</span>`
 };
 
 /* ---------- 1: architecture ---------- */
@@ -988,7 +1128,7 @@ stage('a3', 'Watch offsets move as Flink reads, writes and checkpoints.', LEG.a 
     ['enrich is a map: it adds tier = small or big.', () => { at(m, 320, 150); later(() => relabel(m, 'o1 small', 'k-a'), 800); }],
     ['The sink writes the result to the topic orders-enriched.', () => { at(m, 86, 242); }],
     ['On every checkpoint, Flink saves "next offset 5" with the rest of the job\'s state, then commits it back to Kafka so monitoring tools can see the lag.', () => {
-      comm.textContent = 'Kafka committed offset: 5'; comm.style.fill = '#00873C'; offState.style.fill = '#00873C';
+      comm.textContent = 'Kafka committed offset: 5'; comm.style.fill = 'var(--green)'; offState.style.fill = 'var(--green)';
     }],
     ['After a crash, Flink resumes from the offset in its checkpoint, not from Kafka\'s committed offset. Input and state always rewind together.', () => {
       fadeIn(E(s, 'rect', { x: 52, y: 182, width: 136, height: 20, fill: 'none', stroke: '#00873C', 'stroke-width': 3 }));
@@ -1107,7 +1247,7 @@ stage('a8', 'A checkpoint barrier flows through the job, then a crash and a rest
     ['The barrier travels with the data. When it reaches the keyed sum, that operator snapshots its state (alice = 20) asynchronously and forwards the barrier. Processing barely pauses.', () => { at(bar, 412, 0); later(() => chips.push(chip(340, 'alice = 20', 340)), 900); }],
     ['At the sink, the barrier pre-commits the Kafka transaction. Once every operator has acknowledged, checkpoint 7 is complete and the transaction is committed.', () => {
       at(bar, 512, 0); later(() => { chips.push(chip(585, 'txn 7', 460)); }, 900);
-      later(() => { store.r.setAttribute('class', 'okbox'); sl.textContent = 'checkpoint 7 complete ✓'; sl.style.fill = '#00873C'; tx.textContent = 'txn 7 committed'; gone(bar); }, 2000);
+      later(() => { store.r.setAttribute('class', 'okbox'); sl.textContent = 'checkpoint 7 complete ✓'; sl.style.fill = 'var(--green)'; tx.textContent = 'txn 7 committed'; gone(bar); }, 2000);
     }],
     ['Later, alice orders 10 more (state = 30), and then a bad record makes the keyed sum throw. The job fails.', () => {
       st.textContent = 'alice = 30'; tx.textContent = 'txn 8 open';
@@ -1117,7 +1257,7 @@ stage('a8', 'A checkpoint barrier flows through the job, then a crash and a rest
     ['Restart: every operator reloads its state from checkpoint 7 (alice = 20 again) and the source rewinds to offset 5. Records after the checkpoint are replayed, and transaction 8 is aborted, so each result appears exactly once.', () => {
       X1.remove(); sum.r.setAttribute('class', 'box');
       chips.slice(0, 2).forEach((c, k) => at(c, k ? 340 : 95, 158)); chips.slice(2).forEach(gone);
-      later(() => { st.textContent = 'alice = 20 (restored)'; st.style.fill = '#00873C'; off.textContent = 'replay from 5'; tx.textContent = 'txn 8 aborted'; chips.forEach(gone); }, 1100);
+      later(() => { st.textContent = 'alice = 20 (restored)'; st.style.fill = 'var(--green)'; off.textContent = 'replay from 5'; tx.textContent = 'txn 8 aborted'; chips.forEach(gone); }, 1100);
     }],
   ];
 });
@@ -1157,11 +1297,11 @@ stage('a9', 'An interval join matches payments to orders by time. Broadcast stat
 stage('a10', 'Each part of the SQL query becomes an operator you already know.', LEG.y, (s, later) => {
   const lines = ['INSERT INTO window_totals', 'SELECT window_start, window_end,', '  customer, SUM(amount), COUNT(*)', 'FROM TABLE(TUMBLE(TABLE orders,', '  DESCRIPTOR(et), INTERVAL \'10\' SECOND))', 'GROUP BY window_start, window_end,', '  customer'];
   const hl = lines.map((l, k) => E(s, 'rect', { x: 12, y: 30 + k * 30, width: 340, height: 26, class: 'sqlhl' }));
-  lines.forEach((l, k) => T(s, 18, 48 + k * 30, l, 'mono', 'start'));
+  const txt = lines.map((l, k) => T(s, 18, 48 + k * 30, l, 'mono', 'start'));
   const names = ['Kafka source: orders', 'watermark: et − 5 s', 'hash by customer', 'window agg: 10 s', 'print sink'];
   const nodes = names.map((n, k) => { const g = E(s, 'g', { class: 'node' }); Box(g, 420, 8 + k * 54, 240, 40, n, 'box', 33 + k * 54); return g; });
   for (let k = 0; k < 4; k++) Arrow(s, 540, 48 + k * 54, 540, 60 + k * 54, 'ln thin');
-  const on = (ls, ns) => { hl.forEach((r, k) => r.style.opacity = ls.includes(k) ? 1 : 0); nodes.forEach((g, k) => g.classList.toggle('on', ns.includes(k))); };
+  const on = (ls, ns) => { hl.forEach((r, k) => r.style.opacity = ls.includes(k) ? 1 : 0); txt.forEach((t, k) => t.classList.toggle('on-yellow', ls.includes(k))); nodes.forEach((g, k) => g.classList.toggle('on', ns.includes(k))); };
   return [
     ['FROM ... orders reads the Kafka table. Its DDL declared WATERMARK FOR et, so a watermark assigner comes right after the source.', () => on([3], [0, 1])],
     ['GROUP BY ... customer becomes a hash shuffle on customer: the same as keyBy.', () => on([5, 6], [2])],
@@ -1201,12 +1341,25 @@ stage('a11', 'Where state lives: RocksDB (before Flink 2) compared with ForSt (F
     }],
     ['The TaskManager dies. The replacement starts almost at once: it reads straight from remote storage and warms its cache as keys are used. Rescaling is just as fast.', () => {
       tmR.r.setAttribute('class', 'dead');
-      later(() => { Box(s, 520, 34, 140, 140, '', 'okbox'); T(s, 530, 54, 'new TaskManager', 'tiny', 'start'); T(s, 590, 110, 'running', 't').style.fill = '#00873C'; }, 500);
+      later(() => { Box(s, 520, 34, 140, 140, '', 'okbox'); T(s, 530, 54, 'new TaskManager', 'tiny', 'start'); T(s, 590, 110, 'running', 't').style.fill = 'var(--green)'; }, 500);
       later(() => { const b = blk(380, 236); at(b, 540, 130); }, 1200);
     }],
     ['A remote read is slower than a local one, so Flink 2 adds an async state API: while one key waits for storage, the operator keeps processing other keys.', () => {}],
   ];
 });
+
+// theme switch: the head script already applied the saved or system theme
+(() => {
+  const btn = document.getElementById('themeBtn'), root = document.documentElement;
+  const show = () => { const dark = root.dataset.theme === 'dark';
+    btn.textContent = dark ? 'Switch to light theme' : 'Switch to dark theme'; };
+  btn.addEventListener('click', () => {
+    root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+    try { localStorage.setItem('flink-theme', root.dataset.theme); } catch {}
+    show();
+  });
+  show();
+})();
 </script>
 </body>
 </html>
