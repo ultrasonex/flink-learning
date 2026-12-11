@@ -495,18 +495,74 @@ public class CustomerStats extends KeyedProcessFunction<String, Order, CustomerS
 <div class="ch-head"><div class="ch-num">05</div><div><h2>Event time and watermarks</h2><div class="sub">When did it happen, as opposed to when did it arrive?</div></div></div>
 <div class="prose">
 <p><b>Processing time</b> is the clock on the machine. <b>Event time</b> is the timestamp inside the record, the time the order was actually placed. Event time gives the same answer whether you process live data or replay last month's, but events can arrive out of order.</p>
-<p>A <b>watermark</b> is Flink's way of saying "I don't expect any more events older than W". With <code>forBoundedOutOfOrderness(5 s)</code>, the watermark trails the largest timestamp seen by 5 seconds. Windows and event-time timers fire only when the watermark passes them. An event with a timestamp behind the current watermark is <b>late</b>.</p>
+<p>A <b>watermark</b> is Flink's way of saying "I don't expect any more events older than W". With <code>forBoundedOutOfOrderness(5 s)</code>, the watermark trails the largest timestamp seen by 5 seconds. Windows and event-time timers fire only when the watermark passes them. An event with a timestamp at or behind the current watermark is <b>late</b>.</p>
 </div>
 <figure class="stage" id="a5"></figure>
 <div class="prose">
-<script type="text/x-java" class="snippet">WatermarkStrategy.<Order>forBoundedOutOfOrderness(Duration.ofSeconds(5))
-        .withTimestampAssigner((order, kafkaTs) -> order.getTs())
-        .withIdleness(Duration.ofSeconds(30));    // optional: don't let a silent partition stall time
+<h3>The job</h3>
+<p>Same layout as Chapters 2 to 4: <code>main()</code> only wires the steps, and the logic is its own class in <code>learn.flink.ch05</code>. The watermark strategy stays in <code>Common</code> because Chapters 6 and 9 use the same one.</p>
+<script type="text/x-java" class="snippet">// learn/flink/Ch05Watermarks.java
+env.setParallelism(1);                                   // one subtask, so there is one watermark to follow
 
-// Common.ordersWithEventTime(...) assigns this right after the source, at parallelism 1
-ctx.timerService().currentWatermark();             // read it inside a ProcessFunction</script>
+SingleOutputStreamOperator<Order> onTime = Common.orders(env, "ch05")
+      .assignTimestampsAndWatermarks(Common.orderWatermarks()).name("watermarks").uid("watermarks")
+      .process(new ClassifyLateness()).name("classify-lateness").uid("classify-lateness");
+
+onTime.print("on-time").name("print-on-time");
+onTime.getSideOutput(ClassifyLateness.LATE).print("LATE").name("print-late");
+
+// learn/flink/Common.java
+public static WatermarkStrategy<Order> orderWatermarks() {
+    return WatermarkStrategy.<Order>forBoundedOutOfOrderness(Duration.ofSeconds(5))
+            .withTimestampAssigner((o, recordTs) -> o.getTs());
+}</script>
+
+<h3>The function: ClassifyLateness</h3>
+<script type="text/x-java" class="snippet">@Slf4j
+public class ClassifyLateness extends ProcessFunction<Order, Order> {
+
+    public static final OutputTag<Order> LATE = new OutputTag<>("late-orders") {};
+
+    private transient int subtask;
+
+    @Override
+    public void open(OpenContext ctx) {
+        subtask = getRuntimeContext().getTaskInfo().getIndexOfThisSubtask() + 1;
+        log.info("[lateness {}] started", subtask);
+    }
+
+    @Override
+    public void processElement(Order o, Context ctx, Collector<Order> out) {
+        long eventTs = ctx.timestamp();                          // set by the timestamp assigner
+        long watermark = ctx.timerService().currentWatermark();  // Long.MIN_VALUE until the first watermark
+
+        if (watermark == Long.MIN_VALUE) {
+            log.info("[lateness {}] {} ts={} watermark=none yet -> on time", subtask, o.getOrderId(), eventTs);
+            out.collect(o);
+        } else if (eventTs <= watermark) {
+            log.warn("[lateness {}] {} ts={} watermark={} -> LATE by {} ms", subtask, o.getOrderId(), eventTs, watermark, watermark - eventTs);
+            ctx.output(LATE, o);
+        } else {
+            log.info("[lateness {}] {} ts={} watermark={} -> on time, {} ms ahead", subtask, o.getOrderId(), eventTs, watermark, eventTs - watermark);
+            out.collect(o);
+        }
+    }
+}</script>
+
+<h3>How it works, piece by piece</h3>
+<p><b><code>WatermarkStrategy</code></b> answers two questions. <b>Where is the timestamp?</b> <code>withTimestampAssigner((o, recordTs) -&gt; o.getTs())</code> takes it from the order's <code>ts</code> field. <code>recordTs</code> is the timestamp the source already attached, here the Kafka record time; you could return that instead. <b>How late can events be?</b> <code>forBoundedOutOfOrderness(5 s)</code> lets events arrive up to 5 seconds out of order. The watermark it emits is <code>max ts seen − 5000 − 1</code>. The −1 is why you see <code>14999</code>, not <code>15000</code>: an event at exactly the watermark is already late.</p>
+<p><b>When are watermarks emitted?</b> Not with every record. Every 200 ms (<code>pipeline.auto-watermark-interval</code>) Flink asks the generator for the current watermark and sends it downstream if it moved forward. That's why the course says to send messages slower than that, and why a record sees the watermark from <em>before</em> it arrived.</p>
+<p><b><code>assignTimestampsAndWatermarks(...)</code></b> sits right after the source and parsing, at parallelism 1. Every later operator gets both the timestamps and the watermarks from here. An operator with several inputs uses the <b>minimum</b> of their watermarks, which is why the place you assign them matters (see the pitfall).</p>
+<p><b><code>withIdleness(Duration)</code></b> (not used here) marks a source split as idle after that long without data, so an empty Kafka partition doesn't hold the minimum watermark back forever.</p>
+<p><b><code>ProcessFunction&lt;Order, Order&gt;</code></b> is <code>&lt;IN, OUT&gt;</code>: orders in, orders out. It isn't keyed (no <code>keyBy</code>), so there's no keyed state here, but it still gets the timestamp, the watermark and side outputs through <code>ctx</code>.</p>
+<p><b><code>ctx.timestamp()</code></b> is the event time the assigner set. <b><code>ctx.timerService().currentWatermark()</code></b> is the watermark this subtask has received so far. Before the first watermark it is <code>Long.MIN_VALUE</code>, which the code reports as "none yet".</p>
+<p><b>The <code>OutputTag</code> and <code>ctx.output(LATE, o)</code></b> send late orders to a <b>side output</b>, a second stream next to the main one. In production you don't want late data mixed in with on-time data, and you don't want it silently dropped either. A side output lets you print it, count it, or write it to a separate topic. The <code>{}</code> after <code>new OutputTag&lt;&gt;(...)</code> makes an anonymous subclass, so Flink can still see the <code>Order</code> type at runtime (Java erases generics). <code>getSideOutput(LATE)</code> in <code>main()</code> picks that stream up.</p>
+<p><b><code>print("on-time")</code> and <code>print("LATE")</code></b> add a prefix to each line, so the two streams are easy to tell apart. With parallelism 1 there is no <code>1&gt;</code> subtask number.</p>
+<p><b>The logs</b> show the numbers behind each decision: the event time, the watermark, and how far ahead or behind the event is. A late event is logged at WARN.</p>
+
 <div class="note try"><b>Try it</b>
 <pre><code>mvn -q compile exec:exec -Dmain=learn.flink.Ch05Watermarks</code></pre>
+<p>Wait until the job is running, about 5 seconds. The source starts at the <em>latest</em> offset, so anything sent before it has started is skipped.</p>
 <p><b>Live data:</b> with the Faker <code>orders</code> template, events arrive in order, and the watermark follows the clock about 5 s behind. Nothing is late.</p>
 <p><b>Exact (restart the job first):</b> send these one at a time to <code>orders</code>:</p>
 <pre><code>{"orderId":"a","customer":"alice","amount":1,"ts":10000}
@@ -514,8 +570,21 @@ ctx.timerService().currentWatermark();             // read it inside a ProcessFu
 {"orderId":"c","customer":"alice","amount":1,"ts":17000}
 {"orderId":"d","customer":"alice","amount":1,"ts":30000}
 {"orderId":"e","customer":"alice","amount":1,"ts":15000}</code></pre>
-<p>Output: <code>event ts=17000 watermark=14999 -&gt; on time</code> and <code>event ts=15000 watermark=24999 -&gt; LATE</code>. The watermark shown is the one in effect before the record arrived.</p></div>
+<p>Log and output:</p>
+<pre><code>[lateness 1] a ts=10000 watermark=none yet -&gt; on time
+on-time&gt; Order{a, alice, 1.0, ts=10000}
+[lateness 1] b ts=20000 watermark=4999 -&gt; on time, 15001 ms ahead
+on-time&gt; Order{b, alice, 1.0, ts=20000}
+[lateness 1] c ts=17000 watermark=14999 -&gt; on time, 2001 ms ahead
+on-time&gt; Order{c, alice, 1.0, ts=17000}
+[lateness 1] d ts=30000 watermark=14999 -&gt; on time, 15001 ms ahead
+on-time&gt; Order{d, alice, 1.0, ts=30000}
+[lateness 1] e ts=15000 watermark=24999 -&gt; LATE by 9999 ms
+LATE&gt; Order{e, alice, 1.0, ts=15000}</code></pre>
+<p><code>c</code> is out of order (17000 after 20000) but still ahead of the watermark, so it is on time. That's what the 5 seconds buy you. <code>e</code> is 10 seconds behind the newest event, more than the 5 allowed, so it goes to <code>LATE</code>. On Docker, these lines are in the TaskManager log: web UI → Task Managers → Logs, or <code>docker compose logs -f taskmanager</code>.</p>
+<p><b>Change the bound:</b> set <code>Duration.ofSeconds(15)</code> in <code>orderWatermarks()</code> and send the same five. Now <code>e</code> is on time too. A bigger bound means fewer late events, but windows (Chapter 6) wait longer before firing.</p></div>
 <div class="note pit"><b>Pitfall: where you assign watermarks matters</b><p>Assign them right after the source. If you assign them after a rebalance, each parallel copy sees only some of the timestamps. The operator downstream takes the <em>minimum</em> watermark of its inputs, so time stalls and windows never fire. This course hit exactly that bug while it was being built.</p></div>
+<div class="note pit"><b>Pitfall: one slow input holds back time</b><p>The same minimum rule applies to Kafka partitions. If one partition gets no data, its watermark stays put and holds everyone back. Use <code>withIdleness(...)</code>, or give the source exactly as many readers as there are partitions with data.</p></div>
 </div>
 <button class="done-btn" data-done="ch5" aria-pressed="false">Mark chapter done</button>
 </section>
