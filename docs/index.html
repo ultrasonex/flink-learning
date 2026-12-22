@@ -87,6 +87,8 @@ th{background:var(--ink);color:var(--paper);font-weight:700}
 .note.key{border-left-width:14px}
 .note.try{border-color:var(--blue);border-left-width:14px}
 .note.try>b:first-child{color:var(--blue)}
+.note.opt>summary{font-weight:800;cursor:pointer}
+.note.opt[open]>summary{margin-bottom:12px}
 .note.pit{border-color:var(--red);border-left-width:14px}
 .note.pit>b:first-child{color:var(--red)}
 .note pre{margin:10px 0 14px}
@@ -504,6 +506,40 @@ public class CustomerStats extends KeyedProcessFunction<String, Order, CustomerS
 <p><b><code>rememberAmount</code> (ListState).</b> <code>get()</code> returns an <code>Iterable</code>, which has no <code>size()</code> or <code>remove()</code>, so the code copies it into an <code>ArrayList</code>, appends the new amount, drops the oldest until 3 are left, and writes the list back with <code>update()</code>. <code>update</code> replaces the whole list; <code>add</code> would only append.</p>
 <p><b>Two times on every summary.</b> A running total only means something together with the moment it describes. <code>asOfEventTs</code> is <b>event time</b>: the <code>ts</code> of the order that produced this state, the business answer to "alice had spent 30 as of when?". <code>updatedAt</code> is <b>processing time</b>: the wall clock on the TaskManager when Flink computed it, from <code>ctx.timerService().currentProcessingTime()</code>. They differ by the delay through Kafka and Flink, and a lot when you replay old data: a replay computed today still carries last month's <code>asOfEventTs</code>. Chapter 5 is about event time. Note that <code>asOfEventTs</code> is the time of the <em>latest arriving</em> order; if orders arrive out of order, the state can include orders newer than it.</p>
 <p><b>The logs</b> use <code>@Slf4j</code>. <code>[stats 1]</code> or <code>[stats 2]</code> is the subtask, like the <code>1&gt;</code>/<code>2&gt;</code> print prefix. The <code>{}</code> placeholders only build the message if that level is enabled. In production, per-record lines belong at DEBUG.</p>
+
+<details class="note opt"><summary>Optional: keep whole objects in state (the last 3 fraudulent orders)</summary>
+<p>State isn't limited to numbers and strings. To keep the last 3 fraudulent orders <b>with their details</b>, parse the JSON into a class and give that class to the descriptor. It is the <code>rememberAmount</code> pattern again, with an object instead of a <code>Double</code>. This is not in the project's code; add it yourself if you want to try it.</p>
+<script type="text/x-java" class="snippet">// What to remember: the order, plus why and when it was flagged
+@Data @NoArgsConstructor @AllArgsConstructor
+public class FraudRecord {
+    private Order order;
+    private String reason;
+    private long detectedAt;
+}
+
+// In the KeyedProcessFunction
+private transient ListState<FraudRecord> lastFrauds;
+
+// in open(): pass the class of ONE element, not of the list
+ListStateDescriptor<FraudRecord> fraudDesc = new ListStateDescriptor<>("last-frauds", FraudRecord.class);
+fraudDesc.enableTimeToLive(ttl);
+lastFrauds = getRuntimeContext().getListState(fraudDesc);
+
+// call this only for an order you decided is fraudulent
+private List<FraudRecord> rememberFraud(FraudRecord fraud) throws Exception {
+    List<FraudRecord> frauds = new ArrayList<>();
+    lastFrauds.get().forEach(frauds::add);
+    frauds.add(fraud);
+    while (frauds.size() > LAST_N) frauds.remove(0);    // drop the oldest
+    lastFrauds.update(frauds);
+    return frauds;
+}</script>
+<ul>
+<li><b>Make it a Flink POJO:</b> a public class with a public no-argument constructor, where every field is public or has a getter and a setter. Lombok generates these. Otherwise Flink falls back to Kryo, a generic serializer that is slower and makes the class harder to change later.</li>
+<li><b>Changing the class later:</b> with a POJO you can add or remove fields and still restore from a savepoint. Changing the type of a field isn't supported.</li>
+<li><b>It is the last 3 per key.</b> After <code>keyBy(Order::getCustomer)</code>, every customer has their own 3.</li>
+<li><b>Don't store the raw JSON <code>String</code>.</b> It works, but you parse it again on every read, and it usually takes more space.</li>
+</ul></details>
 
 <div class="note try"><b>Try it</b>
 <pre><code>mvn -q compile exec:exec -Dmain=learn.flink.Ch04KeyedState</code></pre>
